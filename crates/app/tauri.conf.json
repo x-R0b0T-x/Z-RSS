@@ -48,6 +48,14 @@
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       }
+    },
+    "linux": {
+      "deb": {
+        "section": "net"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
     }
   }
 }

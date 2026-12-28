@@ -31,10 +31,35 @@ pub struct AppState {
 
 /// Emplacement du fichier `Z-RSS.opml` à côté de l'exécutable portable.
 pub fn portable_opml_path() -> Option<std::path::PathBuf> {
-    std::env::current_exe()
-        .ok()?
-        .parent()
-        .map(|d| d.join("Z-RSS.opml"))
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(appimage) = std::env::var_os("APPIMAGE").filter(|v| !v.is_empty()) {
+            return std::path::Path::new(&appimage)
+                .parent()
+                .map(|d| d.join("Z-RSS.opml"));
+        }
+        let exe = std::env::current_exe().ok()?;
+        let parent = exe.parent()?;
+        // Installation système (.deb) : ne pas tenter d'écrire dans /usr ou /opt.
+        if parent == std::path::Path::new("/usr")
+            || parent.starts_with("/usr/")
+            || parent == std::path::Path::new("/bin")
+            || parent.starts_with("/bin/")
+            || parent == std::path::Path::new("/opt")
+            || parent.starts_with("/opt/")
+        {
+            return None;
+        }
+        return Some(parent.join("Z-RSS.opml"));
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        std::env::current_exe()
+            .ok()?
+            .parent()
+            .map(|d| d.join("Z-RSS.opml"))
+    }
 }
 
 /// Enregistre automatiquement l'arborescence des flux dans `Z-RSS.opml` à côté
@@ -148,6 +173,7 @@ pub fn maybe_backup_opml(app: &tauri::AppHandle, db: &Db) -> bool {
     true
 }
 
+#[cfg(windows)]
 static OPEN_BG_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Ouvre un lien dans le navigateur par défaut en arrière-plan, afin de garder
@@ -254,10 +280,21 @@ pub async fn open_url_background(app: tauri::AppHandle, url: String) -> Res<()> 
 
     #[cfg(not(windows))]
     {
+        use tauri::Manager;
         use tauri_plugin_opener::OpenerExt;
         app.opener()
             .open_url(&href, None::<&str>)
-            .map_err(|e| CommandError::Invalid(format!("impossible d'ouvrir le lien : {e}")))
+            .map_err(|e| CommandError::Invalid(format!("impossible d'ouvrir le lien : {e}")))?;
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn(async move {
+            for delay_ms in [150u64, 250] {
+                tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+                if let Some(w) = app_clone.get_webview_window("main") {
+                    let _ = w.set_focus();
+                }
+            }
+        });
+        Ok(())
     }
 }
 
