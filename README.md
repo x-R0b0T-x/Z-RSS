@@ -110,7 +110,7 @@ cargo build --release -p zrss-app
 
 ### Linux (Ubuntu / Debian)
 ```bash
-sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+sudo apt-get install -y libwebkit2gtk-4.1-dev \
   libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libgtk-3-dev
 cargo test --workspace
 cd crates/app
