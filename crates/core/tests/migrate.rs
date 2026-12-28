@@ -1,6 +1,6 @@
 //! Opening a database written by an earlier SnapRSS.
 
-use snaprss_core::Db;
+use zrss_core::Db;
 
 #[test]
 fn an_older_database_gains_the_icon_column_and_keeps_its_version() {
@@ -31,7 +31,7 @@ fn an_older_database_gains_the_icon_column_and_keeps_its_version() {
         .unwrap();
     assert_eq!(
         v,
-        snaprss_core::db::SCHEMA_VERSION.to_string(),
+        zrss_core::db::SCHEMA_VERSION.to_string(),
         "not bumped by the column, so an older SnapRSS still opens the file"
     );
 }

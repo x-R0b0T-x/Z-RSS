@@ -1,6 +1,6 @@
 [package]
-name = "snaprss-article"
-description = "Article extraction and sanitisation for SnapRSS"
+name = "zrss-article"
+description = "Extraction et nettoyage d'articles pour Z-RSS"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

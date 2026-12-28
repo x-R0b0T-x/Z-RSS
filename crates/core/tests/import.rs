@@ -5,9 +5,9 @@
 //! migrations. Both must import.
 
 use rusqlite::{params, Connection};
-use snaprss_core::import::{import_quiterss, looks_like_quiterss};
-use snaprss_core::models::NodeKind;
-use snaprss_core::Db;
+use zrss_core::import::{import_quiterss, looks_like_quiterss};
+use zrss_core::models::NodeKind;
+use zrss_core::Db;
 
 /// The subset of the QuiteRSS feeds table the importer reads, in a modern file.
 const FEEDS_MODERN: &str = "
@@ -399,7 +399,7 @@ fn remaps_filter_feed_references() {
 
     // The old ids 10 and 11 must not survive verbatim; they now point at
     // whatever the import assigned.
-    let ids: Vec<i64> = snaprss_core::filters::parse_feed_list(Some(&feeds))
+    let ids: Vec<i64> = zrss_core::filters::parse_feed_list(Some(&feeds))
         .unwrap()
         .into_iter()
         .collect();
@@ -421,13 +421,13 @@ fn remaps_filter_feed_references() {
 /// This is the end-to-end check that the index tables are right.
 #[test]
 fn an_imported_filter_actually_works() {
-    use snaprss_core::filters::{Candidate, Engine, Field, Match, Op};
+    use zrss_core::filters::{Candidate, Engine, Field, Match, Op};
 
     let fx = build_modern();
     let mut db = Db::open_in_memory().unwrap();
     import_quiterss(&mut db, &fx.path).unwrap();
 
-    let all = snaprss_core::filters::load_filters(db.conn(), true).unwrap();
+    let all = zrss_core::filters::load_filters(db.conn(), true).unwrap();
     let f = all.iter().find(|f| f.name == "Star releases").unwrap();
 
     assert_eq!(f.mode, Match::All, "type 1 is 'match all conditions'");
@@ -665,8 +665,8 @@ fn a_snaprss_database_is_not_taken_for_a_quiterss_one() {
     drop(Db::open(&path).unwrap());
     assert!(!looks_like_quiterss(&path));
     let mut db = Db::open_in_memory().unwrap();
-    let err = snaprss_core::import::import_any(&mut db, &path).unwrap_err();
-    assert!(err.to_string().contains("SnapRSS database"), "{err}");
+    let err = zrss_core::import::import_any(&mut db, &path).unwrap_err();
+    assert!(err.to_string().contains("base de données Z-RSS/SnapRSS"), "{err}");
 }
 
 #[test]
@@ -740,7 +740,7 @@ fn filter_feed_names(db: &Db, filter: &str) -> Vec<String> {
             r.get(0)
         })
         .unwrap();
-    let mut names: Vec<String> = snaprss_core::filters::parse_feed_list(feeds.as_deref())
+    let mut names: Vec<String> = zrss_core::filters::parse_feed_list(feeds.as_deref())
         .unwrap()
         .into_iter()
         .map(|id| {

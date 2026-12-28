@@ -22,9 +22,9 @@ use dom_query::Document;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ArticleError {
-    #[error("no article found in the page")]
+    #[error("aucun article trouvé sur la page")]
     NotFound,
-    #[error("extract: {0}")]
+    #[error("extraction : {0}")]
     Extract(String),
 }
 

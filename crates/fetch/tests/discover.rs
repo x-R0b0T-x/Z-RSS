@@ -1,7 +1,7 @@
 //! Add feed with a site's address instead of its feed's.
 
-use snaprss_fetch::discover::{discover, normalise};
-use snaprss_fetch::{build_client, FetchConfig};
+use zrss_fetch::discover::{discover, normalise};
+use zrss_fetch::{build_client, FetchConfig};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 

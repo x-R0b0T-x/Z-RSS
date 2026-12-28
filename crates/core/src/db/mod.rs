@@ -13,9 +13,9 @@ const SCHEMA: &str = include_str!("schema.sql");
 pub enum DbError {
     #[error("sqlite: {0}")]
     Sqlite(#[from] rusqlite::Error),
-    #[error("database was written by a newer SnapRSS (schema v{found}, this build understands v{supported})")]
+    #[error("la base de données a été créée par une version plus récente de Z-RSS (schéma v{found}, cette version gère v{supported})")]
     TooNew { found: i64, supported: i64 },
-    #[error("{0} is not a QuiteRSS database: {1}")]
+    #[error("{0} n'est pas une base de données QuiteRSS : {1}")]
     NotQuiteRss(String, &'static str),
     #[error("{0}")]
     Import(String),
@@ -37,6 +37,9 @@ impl Db {
 
     fn init(conn: Connection) -> Result<Self, DbError> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        // Garde une empreinte mémoire maîtrisée (~8 Mo de cache RAM SQLite)
+        // et des tris/requêtes temporaires rapides en mémoire.
+        let _ = conn.execute_batch("PRAGMA cache_size = -8000; PRAGMA temp_store = MEMORY;");
         // Lower case for every script. SQLite's own LIKE and NOCASE fold only
         // A to Z, so a search for "новости" missed "Новости". Used in queries
         // only, never in the schema, so the file stays readable without it.
@@ -78,6 +81,27 @@ impl Db {
             )?;
             conn.execute(
                 "INSERT INTO settings(key, value) VALUES('repair.rss_author', '1')
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [],
+            )?;
+        }
+        // Retry feeds whose icon check failed under the old per-feed fetcher
+        // so host-deduplicated fetching picks them up immediately.
+        let icons_done = conn
+            .query_row(
+                "SELECT 1 FROM settings WHERE key = 'repair.icons_v2'",
+                [],
+                |_| Ok(()),
+            )
+            .is_ok();
+        if !icons_done {
+            conn.execute(
+                "UPDATE feeds SET icon_checked = NULL
+                 WHERE kind = 1 AND (image IS NULL OR length(image) = 0)",
+                [],
+            )?;
+            conn.execute(
+                "INSERT INTO settings(key, value) VALUES('repair.icons_v2', '1')
                  ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 [],
             )?;

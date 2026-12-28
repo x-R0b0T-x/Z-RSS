@@ -1,8 +1,8 @@
 //! Site icons: found on the site, stored as QuiteRSS stores them, shown.
 
-use snaprss_core::Db;
-use snaprss_fetch::icons::find_icon;
-use snaprss_fetch::{build_client, FetchConfig};
+use zrss_core::Db;
+use zrss_fetch::icons::find_icon;
+use zrss_fetch::{build_client, FetchConfig};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -156,10 +156,10 @@ fn a_feed_update_records_the_site_address() {
         .unwrap();
     let rss = r#"<?xml version="1.0"?><rss version="2.0"><channel><title>S</title><link>https://s.test/</link>
         <item><guid>1</guid><title>a</title></item></channel></rss>"#;
-    snaprss_fetch::apply_fetched(
+    zrss_fetch::apply_fetched(
         &mut db,
-        vec![snaprss_fetch::Fetched {
-            feed: snaprss_fetch::DueFeed {
+        vec![zrss_fetch::Fetched {
+            feed: zrss_fetch::DueFeed {
                 id: 1,
                 title: "x".into(),
                 xml_url: "https://s.test/rss".into(),
@@ -167,7 +167,7 @@ fn a_feed_update_records_the_site_address() {
                 last_modified: None,
                 credentials: None,
             },
-            result: Ok(snaprss_fetch::FetchOutcome::Body {
+            result: Ok(zrss_fetch::FetchOutcome::Body {
                 bytes: rss.as_bytes().to_vec(),
                 validators: Default::default(),
                 final_url: None,

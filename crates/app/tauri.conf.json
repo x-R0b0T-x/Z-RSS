@@ -1,15 +1,15 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SnapRSS",
+  "productName": "Z-RSS",
   "version": "1.0.0",
-  "identifier": "com.snaprss.app",
+  "identifier": "com.zrss.app",
   "build": {
     "frontendDist": "ui"
   },
   "app": {
     "windows": [
       {
-        "title": "SnapRSS",
+        "title": "Z-RSS",
         "visible": false,
         "minWidth": 900,
         "minHeight": 560,
@@ -36,10 +36,10 @@
       "icons/icon.png"
     ],
     "category": "News",
-    "shortDescription": "A local feed reader",
-    "longDescription": "SnapRSS is a local RSS and Atom reader. No account, no sync, no embedded browser.",
-    "publisher": "SnapRSS",
-    "copyright": "Licensed Apache-2.0",
+    "shortDescription": "Un lecteur de flux RSS local",
+    "longDescription": "Z-RSS est un lecteur de flux RSS et Atom local. Sans compte, sans synchronisation, sans navigateur intégré.",
+    "publisher": "Z-RSS",
+    "copyright": "Licence Apache-2.0",
     "windows": {
       "nsis": {
         "installMode": "perMachine",
@@ -47,15 +47,6 @@
       },
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
-      }
-    },
-    "createUpdaterArtifacts": true
-  },
-  "plugins": {
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY5ODYzMTY0OEEwRDk2MUIKUldRYmxnMktaREdHK2M1Uy9udkIvSlhmWjhUTmI4SmRHY0k5RVkwMTcyRUxNcUpsZS92K25JNUwK",
-      "windows": {
-        "installMode": "passive"
       }
     }
   }

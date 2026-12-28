@@ -12,9 +12,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use snaprss_core::models::{NodeKind, ReadingMode};
-use snaprss_core::{Db, DbError};
-use snaprss_fetch::{FetchConfig, UpdateSummary};
+use zrss_core::models::{NodeKind, ReadingMode};
+use zrss_core::{Db, DbError};
+use zrss_fetch::{FetchConfig, UpdateSummary};
 use tauri::State;
 use tokio::sync::Mutex;
 
@@ -27,8 +27,238 @@ pub struct AppState {
     pub close_to_tray: Arc<std::sync::atomic::AtomicBool>,
     /// Set just before a deliberate quit, so the close handler lets it through.
     pub quitting: Arc<std::sync::atomic::AtomicBool>,
-    /// The update found by the last check, ready to install.
-    pub pending_update: Arc<std::sync::Mutex<Option<tauri_plugin_updater::Update>>>,
+}
+
+/// Emplacement du fichier `Z-RSS.opml` à côté de l'exécutable portable.
+pub fn portable_opml_path() -> Option<std::path::PathBuf> {
+    std::env::current_exe()
+        .ok()?
+        .parent()
+        .map(|d| d.join("Z-RSS.opml"))
+}
+
+/// Enregistre automatiquement l'arborescence des flux dans `Z-RSS.opml` à côté
+/// de l'exécutable. Ignoré pendant les tests unitaires.
+pub fn sync_opml(db: &Db) {
+    if cfg!(test) {
+        return;
+    }
+    let Some(path) = portable_opml_path() else {
+        return;
+    };
+    match zrss_core::import::export_opml(db) {
+        Ok(xml) => {
+            if let Err(e) = std::fs::write(&path, xml) {
+                tracing::warn!(?path, error = %e, "échec de la sauvegarde automatique OPML");
+            }
+        }
+        Err(e) => tracing::warn!(error = %e, "échec de la génération OPML"),
+    }
+}
+
+/// Synchronise `Z-RSS.opml` uniquement si la base contient au moins un flux ou
+/// dossier, afin de ne jamais écraser un fichier existant avec un arbre vide.
+pub fn sync_opml_if_nonempty(db: &Db) {
+    let count: i64 = db
+        .conn()
+        .query_row("SELECT COUNT(*) FROM feeds", [], |r| r.get(0))
+        .unwrap_or(0);
+    if count > 0 {
+        sync_opml(db);
+    }
+}
+
+/// Crée une sauvegarde datée de `Z-RSS.opml` dans `%APPDATA%\com.zrss.app\backups\`
+/// tous les 3 jours (72 h) en arrière-plan, sans jamais ajouter de fichier dans
+/// le dossier portable. Conserve les 10 sauvegardes les plus récentes.
+pub fn maybe_backup_opml(app: &tauri::AppHandle, db: &Db) -> bool {
+    if cfg!(test) {
+        return false;
+    }
+    let count: i64 = db
+        .conn()
+        .query_row("SELECT COUNT(*) FROM feeds", [], |r| r.get(0))
+        .unwrap_or(0);
+    if count <= 0 {
+        return false;
+    }
+    let now = chrono::Utc::now();
+    let last: Option<String> = db
+        .conn()
+        .query_row(
+            "SELECT value FROM settings WHERE key = 'backup.last_opml_at'",
+            [],
+            |r| r.get(0),
+        )
+        .ok();
+    if let Some(ts) = last.as_deref() {
+        if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(ts.trim()) {
+            if now.signed_duration_since(dt.with_timezone(&chrono::Utc))
+                < chrono::Duration::hours(72)
+            {
+                return false;
+            }
+        }
+    }
+    use tauri::Manager;
+    let Ok(dir) = app.path().app_data_dir() else {
+        return false;
+    };
+    let backup_dir = dir.join("backups");
+    if let Err(e) = std::fs::create_dir_all(&backup_dir) {
+        tracing::warn!(?backup_dir, error = %e, "impossible de créer le dossier de sauvegardes OPML");
+        return false;
+    }
+    let Ok(xml) = zrss_core::import::export_opml(db) else {
+        return false;
+    };
+    let fname = format!("Z-RSS-{}.opml", now.format("%Y-%m-%d"));
+    let dest = backup_dir.join(&fname);
+    if let Err(e) = std::fs::write(&dest, xml) {
+        tracing::warn!(?dest, error = %e, "échec de la sauvegarde OPML périodique");
+        return false;
+    }
+    // Ne conserve que les 10 sauvegardes les plus récentes.
+    if let Ok(entries) = std::fs::read_dir(&backup_dir) {
+        let mut files: Vec<std::path::PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| {
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.starts_with("Z-RSS-") && n.ends_with(".opml"))
+            })
+            .collect();
+        files.sort();
+        if files.len() > 10 {
+            let drop_n = files.len() - 10;
+            for old in files.into_iter().take(drop_n) {
+                let _ = std::fs::remove_file(old);
+            }
+        }
+    }
+    sync_opml(db);
+    let stamp = now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let _ = db.conn().execute(
+        "INSERT INTO settings(key, value) VALUES('backup.last_opml_at', ?1)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [stamp],
+    );
+    tracing::info!(?dest, "sauvegarde OPML automatique effectuée");
+    true
+}
+
+static OPEN_BG_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Ouvre un lien dans le navigateur par défaut en arrière-plan, afin de garder
+/// le focus sur Z-RSS.
+#[tauri::command]
+pub async fn open_url_background(app: tauri::AppHandle, url: String) -> Res<()> {
+    let parsed = url::Url::parse(url.trim())
+        .map_err(|e| CommandError::Invalid(format!("adresse web invalide : {e}")))?;
+    if !matches!(parsed.scheme(), "http" | "https" | "mailto") {
+        return Err(CommandError::Invalid(
+            "seuls les liens http, https et mailto sont autorisés".into(),
+        ));
+    }
+    let href = parsed.to_string();
+
+    #[cfg(windows)]
+    {
+        use std::sync::atomic::Ordering;
+        use tauri::Manager;
+        use windows_sys::Win32::Foundation::HWND;
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetForegroundWindow, LockSetForegroundWindow, SetForegroundWindow, SetWindowPos,
+            HWND_NOTOPMOST, HWND_TOPMOST, LSFW_LOCK, LSFW_UNLOCK, SWP_NOMOVE, SWP_NOSIZE,
+            SW_SHOWNOACTIVATE,
+        };
+
+        let target_hwnd: isize = app
+            .get_webview_window("main")
+            .and_then(|w| w.hwnd().ok())
+            .map(|h| h.0 as isize)
+            .unwrap_or(0);
+
+        let seq = OPEN_BG_SEQ.fetch_add(1, Ordering::AcqRel) + 1;
+        let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+        let verb = wide("open");
+        let wurl = wide(&href);
+
+        let rc = unsafe {
+            LockSetForegroundWindow(LSFW_LOCK);
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                verb.as_ptr(),
+                wurl.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNOACTIVATE as i32,
+            ) as isize
+        };
+        if rc <= 32 {
+            unsafe {
+                LockSetForegroundWindow(LSFW_UNLOCK);
+            }
+            return Err(CommandError::Invalid(format!(
+                "impossible d'ouvrir le lien ({rc})"
+            )));
+        }
+
+        // Certains navigateurs tentent de reprendre le premier plan via leur IPC
+        // quelques millisecondes après le lancement : on ramène Z-RSS devant.
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn(async move {
+            for delay_ms in [80u64, 140, 230] {
+                tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+                if target_hwnd != 0 {
+                    let fg = unsafe { GetForegroundWindow() as isize };
+                    if fg != target_hwnd {
+                        let hwnd = target_hwnd as HWND;
+                        unsafe {
+                            SetWindowPos(
+                                hwnd,
+                                HWND_TOPMOST,
+                                0,
+                                0,
+                                0,
+                                0,
+                                SWP_NOMOVE | SWP_NOSIZE,
+                            );
+                            SetWindowPos(
+                                hwnd,
+                                HWND_NOTOPMOST,
+                                0,
+                                0,
+                                0,
+                                0,
+                                SWP_NOMOVE | SWP_NOSIZE,
+                            );
+                            SetForegroundWindow(hwnd);
+                        }
+                        if let Some(w) = app_clone.get_webview_window("main") {
+                            let _ = w.set_focus();
+                        }
+                    }
+                }
+            }
+            if OPEN_BG_SEQ.load(Ordering::Acquire) == seq {
+                unsafe {
+                    LockSetForegroundWindow(LSFW_UNLOCK);
+                }
+            }
+        });
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    {
+        use tauri_plugin_opener::OpenerExt;
+        app.opener()
+            .open_url(&href, None::<&str>)
+            .map_err(|e| CommandError::Invalid(format!("impossible d'ouvrir le lien : {e}")))
+    }
 }
 
 /// Errors cross into JavaScript as a string. Detail is fine — this is a local
@@ -140,7 +370,7 @@ fn build_tree(db: &Db, parent: Option<i64>) -> Result<Vec<TreeNode>, DbError> {
             id: node.id,
             is_folder: node.kind == NodeKind::Folder,
             parent_id: node.parent_id,
-            title: node.text.clone().unwrap_or_else(|| "Untitled".into()),
+            title: node.text.clone().unwrap_or_else(|| "Sans titre".into()),
             broken: node.is_broken(),
             xml_url: node.xml_url.clone().filter(|u| !u.is_empty()),
             html_url: node.html_url.clone().filter(|u| !u.is_empty()),
@@ -225,7 +455,7 @@ pub async fn news_list(
 
     let sql = format!(
         "SELECT news.id, news.feed_id, COALESCE(feeds.text, feeds.title, ''),
-                COALESCE(news.title, '(untitled)'), news.author_name,
+                COALESCE(news.title, '(sans titre)'), news.author_name,
                 COALESCE(news.published, news.received), news.link_href,
                 news.read, news.starred,
                 {body_col}
@@ -373,7 +603,7 @@ fn parse_id(scope: &str) -> Res<i64> {
     scope
         .split_once(':')
         .and_then(|(_, id)| id.parse().ok())
-        .ok_or_else(|| CommandError::Invalid(format!("bad scope {scope:?}")))
+        .ok_or_else(|| CommandError::Invalid(format!("portée invalide {scope:?}")))
 }
 
 /// Body for the reading pane.
@@ -406,7 +636,7 @@ pub async fn article(
         let db = state.db.lock().await;
         db.conn().query_row(
             "SELECT news.feed_id, COALESCE(feeds.text, feeds.title, ''),
-                        COALESCE(news.title, '(untitled)'), news.author_name,
+                        COALESCE(news.title, '(sans titre)'), news.author_name,
                         COALESCE(news.published, news.received), news.link_href,
                         news.description, news.content, news.article_html,
                         news.starred, feeds.reading_mode,
@@ -442,7 +672,7 @@ pub async fn article(
     //    when the cache is written, so articles cached before this existed get
     //    it too.
     if let Some(cached) = row.cached.filter(|h| !h.trim().is_empty()) {
-        let summary = snaprss_article::sanitise_feed_html(
+        let summary = zrss_article::sanitise_feed_html(
             row.content
                 .as_deref()
                 .or(row.description.as_deref())
@@ -478,7 +708,7 @@ pub async fn article(
         .unwrap_or_default();
 
     if row.mode == ReadingMode::DescriptionOnly || row.link.is_none() {
-        let html = snaprss_article::sanitise_feed_html(&feed_body, base.as_deref());
+        let html = zrss_article::sanitise_feed_html(&feed_body, base.as_deref());
         let minutes = read_minutes_of(&html);
         return Ok(ArticleView {
             id,
@@ -503,7 +733,7 @@ pub async fn article(
     //    had been parsed. The pane now paints at once and upgrades itself when
     //    `article-ready` fires.
     let link = row.link.clone().unwrap();
-    let html = snaprss_article::sanitise_feed_html(&feed_body, Some(&link));
+    let html = zrss_article::sanitise_feed_html(&feed_body, Some(&link));
     let minutes = read_minutes_of(&html);
 
     spawn_extraction(app, state.http.clone(), state.db.clone(), id, link);
@@ -527,10 +757,10 @@ pub async fn article(
 /// the extracted article with the feed's lead picture, or the feed's own
 /// text (`summary`, already sanitised) when that is the fuller of the two.
 fn cached_or_feed(cached: &str, summary: String) -> String {
-    if snaprss_article::feed_is_fuller(&summary, cached) {
+    if zrss_article::feed_is_fuller(&summary, cached) {
         summary
     } else {
-        snaprss_article::keep_lead_image(cached, &summary)
+        zrss_article::keep_lead_image(cached, &summary)
     }
 }
 
@@ -571,7 +801,7 @@ fn spawn_extraction(
         // page. Off the async runtime so it cannot stall other commands.
         let link_for_store = link.clone();
         let extracted =
-            tokio::task::spawn_blocking(move || snaprss_article::extract(&body, &link).ok())
+            tokio::task::spawn_blocking(move || zrss_article::extract(&body, &link).ok())
                 .await
                 .ok()
                 .flatten();
@@ -637,7 +867,7 @@ async fn fetch_page(http: &reqwest::Client, link: &str) -> Option<String> {
             return None;
         }
     }
-    Some(snaprss_article::decode_html(
+    Some(zrss_article::decode_html(
         &bytes,
         content_type.as_deref(),
     ))
@@ -649,7 +879,7 @@ static EXTRACTING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSe
     std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashSet::new()));
 
 fn read_minutes_of(html: &str) -> u32 {
-    snaprss_article::read_minutes(&snaprss_article::to_plain_text(html))
+    zrss_article::read_minutes(&zrss_article::to_plain_text(html))
 }
 
 #[tauri::command]
@@ -789,17 +1019,17 @@ pub struct FoundFeed {
 /// feed, or the feeds the page links to. No lock is held while fetching.
 #[tauri::command]
 pub async fn discover_feed(state: State<'_, AppState>, address: String) -> Res<Vec<FoundFeed>> {
-    let url = snaprss_fetch::discover::normalise(&address);
+    let url = zrss_fetch::discover::normalise(&address);
     let parsed = url::Url::parse(&url)
-        .map_err(|e| CommandError::Invalid(format!("not a web address: {e}")))?;
+        .map_err(|e| CommandError::Invalid(format!("adresse web invalide : {e}")))?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(CommandError::Invalid(
-            "only http and https feeds are supported".into(),
+            "seuls les flux http et https sont pris en charge".into(),
         ));
     }
-    let found = snaprss_fetch::discover::discover(&state.http, &state.fetch_cfg, &url)
+    let found = zrss_fetch::discover::discover(&state.http, &state.fetch_cfg, &url)
         .await
-        .map_err(|e| CommandError::Invalid(format!("could not open {url}: {e}")))?;
+        .map_err(|e| CommandError::Invalid(format!("impossible d'ouvrir {url} : {e}")))?;
     let db = state.db.lock().await;
     let have: Vec<url::Url> = db
         .conn()
@@ -824,10 +1054,10 @@ pub async fn discover_feed(state: State<'_, AppState>, address: String) -> Res<V
 #[tauri::command]
 pub async fn add_feed(state: State<'_, AppState>, url: String, parent_id: Option<i64>) -> Res<i64> {
     let parsed = url::Url::parse(url.trim())
-        .map_err(|e| CommandError::Invalid(format!("not a url: {e}")))?;
+        .map_err(|e| CommandError::Invalid(format!("URL invalide : {e}")))?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(CommandError::Invalid(
-            "only http and https feeds are supported".into(),
+            "seuls les flux http et https sont pris en charge".into(),
         ));
     }
 
@@ -851,7 +1081,7 @@ pub async fn add_feed(state: State<'_, AppState>, url: String, parent_id: Option
     };
     if let Some(id) = existing {
         return Err(CommandError::Invalid(format!(
-            "already subscribed (feed {id})"
+            "déjà abonné à ce flux (flux {id})"
         )));
     }
 
@@ -875,13 +1105,15 @@ pub async fn add_feed(state: State<'_, AppState>, url: String, parent_id: Option
         rusqlite::params![
             parent_id,
             next_row(&db, parent_id)?,
-            parsed.host_str().unwrap_or("New feed"),
+            parsed.host_str().unwrap_or("Nouveau flux"),
             parsed.as_str(),
             chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             mode.as_i64(),
         ],
     )?;
-    Ok(db.conn().last_insert_rowid())
+    let id = db.conn().last_insert_rowid();
+    sync_opml(&db);
+    Ok(id)
 }
 
 /// The position after the last child of `parent`, so something new goes at
@@ -912,10 +1144,11 @@ pub async fn remove_feed(state: State<'_, AppState>, id: i64) -> Res<()> {
     // Filters name feeds by id, and SQLite hands a deleted feed's id to the
     // next one added. Left in place, a filter aimed at the removed feed would
     // start acting on whatever was subscribed next.
-    snaprss_core::filters::forget_feeds(&tx, &gone)?;
+    zrss_core::filters::forget_feeds(&tx, &gone)?;
     // ON DELETE CASCADE takes the articles and any child nodes with it.
     tx.execute("DELETE FROM feeds WHERE id = ?1", [id])?;
     tx.commit()?;
+    sync_opml(&db);
     Ok(())
 }
 
@@ -923,13 +1156,14 @@ pub async fn remove_feed(state: State<'_, AppState>, id: i64) -> Res<()> {
 pub async fn rename_node(state: State<'_, AppState>, id: i64, name: String) -> Res<()> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(CommandError::Invalid("name cannot be empty".into()));
+        return Err(CommandError::Invalid("le nom ne peut pas être vide".into()));
     }
     let db = state.db.lock().await;
     db.conn().execute(
         "UPDATE feeds SET text = ?1 WHERE id = ?2",
         rusqlite::params![name, id],
     )?;
+    sync_opml(&db);
     Ok(())
 }
 
@@ -945,7 +1179,9 @@ pub async fn add_folder(
              VALUES (0, ?1, ?2, ?3, '')",
         rusqlite::params![parent_id, next_row(&db, parent_id)?, name.trim()],
     )?;
-    Ok(db.conn().last_insert_rowid())
+    let id = db.conn().last_insert_rowid();
+    sync_opml(&db);
+    Ok(id)
 }
 
 #[tauri::command]
@@ -1018,7 +1254,7 @@ fn scope_filter(scope: &str) -> Res<(String, Option<i64>)> {
                 .into(),
             Some(parse_id(s)?),
         ),
-        other => return Err(CommandError::Invalid(format!("unknown scope {other:?}"))),
+        other => return Err(CommandError::Invalid(format!("portée inconnue {other:?}"))),
     })
 }
 
@@ -1040,7 +1276,7 @@ pub async fn update_all(app: tauri::AppHandle, state: State<'_, AppState>) -> Re
     // Conditional GET keeps that cheap — an unchanged feed is a 304.
     let feeds = {
         let db = state.db.lock().await;
-        snaprss_fetch::all_feeds(&db)?
+        zrss_fetch::all_feeds(&db)?
     };
 
     if feeds.is_empty() {
@@ -1051,13 +1287,13 @@ pub async fn update_all(app: tauri::AppHandle, state: State<'_, AppState>) -> Re
     emit_progress(&app, 0, total, "", true);
 
     let handle = app.clone();
-    let fetched = snaprss_fetch::fetch_all(&state.http, &state.fetch_cfg, feeds, 6, move |p| {
+    let fetched = zrss_fetch::fetch_all(&state.http, &state.fetch_cfg, feeds, 6, move |p| {
         emit_progress(&handle, p.done, p.total, &p.title, p.ok)
     })
     .await;
 
     let mut db = state.db.lock().await;
-    let summary = snaprss_fetch::apply_fetched(&mut db, fetched)?;
+    let summary = zrss_fetch::apply_fetched(&mut db, fetched)?;
     drop(db);
     crate::alerts::announce(&app, &summary);
     Ok(summary.into())
@@ -1080,7 +1316,7 @@ pub async fn update_feed_now(
     state: State<'_, AppState>,
     id: i64,
 ) -> Res<UpdateResult> {
-    let feeds: Vec<snaprss_fetch::DueFeed> = {
+    let feeds: Vec<zrss_fetch::DueFeed> = {
         let db = state.db.lock().await;
         let mut stmt = db.conn().prepare(
             "WITH RECURSIVE sub(id) AS (
@@ -1095,7 +1331,7 @@ pub async fn update_feed_now(
                    AND xml_url IS NOT NULL AND xml_url <> ''",
         )?;
         let rows = stmt.query_map([id], |r| {
-            Ok(snaprss_fetch::DueFeed {
+            Ok(zrss_fetch::DueFeed {
                 id: r.get(0)?,
                 title: r.get(1)?,
                 xml_url: r.get(2)?,
@@ -1105,7 +1341,7 @@ pub async fn update_feed_now(
             })
         })?;
         let mut feeds: Vec<_> = rows.collect::<Result<_, _>>()?;
-        snaprss_fetch::schedule::attach_credentials(&db, &mut feeds)?;
+        zrss_fetch::schedule::attach_credentials(&db, &mut feeds)?;
         feeds
     };
     if feeds.is_empty() {
@@ -1113,10 +1349,10 @@ pub async fn update_feed_now(
     }
 
     // Same reason as update_all: fetch first, then take the lock.
-    let fetched = snaprss_fetch::fetch_all(&state.http, &state.fetch_cfg, feeds, 6, |_| {}).await;
+    let fetched = zrss_fetch::fetch_all(&state.http, &state.fetch_cfg, feeds, 6, |_| {}).await;
 
     let mut db = state.db.lock().await;
-    let summary = snaprss_fetch::apply_fetched(&mut db, fetched)?;
+    let summary = zrss_fetch::apply_fetched(&mut db, fetched)?;
     drop(db);
     crate::alerts::announce(&app, &summary);
     Ok(summary.into())
@@ -1141,14 +1377,21 @@ pub struct ImportResult {
 /// extension: a QuiteRSS database and an OPML export are both things people
 /// have lying around, and neither is reliably named.
 #[tauri::command]
-pub async fn import_file(state: State<'_, AppState>, path: String) -> Res<ImportResult> {
+pub async fn import_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Res<ImportResult> {
     let mut db = state.db.lock().await;
-    let (kind, r) = snaprss_core::import::import_any(&mut db, &path)?;
+    let (kind, r) = zrss_core::import::import_any(&mut db, &path)?;
+    sync_opml(&db);
+    drop(db);
+    crate::icons::refresh_in_background(&app, 500);
     Ok(ImportResult {
         kind: match kind {
-            snaprss_core::import::SourceKind::QuiteRssDatabase => "quiterss",
-            snaprss_core::import::SourceKind::Opml => "opml",
-            snaprss_core::import::SourceKind::Unknown => "unknown",
+            zrss_core::import::SourceKind::QuiteRssDatabase => "quiterss",
+            zrss_core::import::SourceKind::Opml => "opml",
+            zrss_core::import::SourceKind::Unknown => "unknown",
         }
         .to_string(),
         folders: r.folders,
@@ -1166,7 +1409,7 @@ pub async fn import_file(state: State<'_, AppState>, path: String) -> Res<Import
 #[tauri::command]
 pub async fn export_opml(state: State<'_, AppState>, path: String) -> Res<usize> {
     let db = state.db.lock().await;
-    snaprss_core::import::export_opml_to_file(&db, &path)
+    zrss_core::import::export_opml_to_file(&db, &path)
         .map_err(|e| CommandError::Invalid(e.to_string()))?;
     let n: i64 = db.conn().query_row(
         "SELECT COUNT(*) FROM feeds WHERE kind = 1 AND xml_url <> ''",
@@ -1218,9 +1461,9 @@ pub async fn set_settings(state: State<'_, AppState>, values: HashMap<String, St
 }
 
 #[tauri::command]
-pub async fn db_stats(state: State<'_, AppState>) -> Res<snaprss_core::cleanup::DbStats> {
+pub async fn db_stats(state: State<'_, AppState>) -> Res<zrss_core::cleanup::DbStats> {
     let db = state.db.lock().await;
-    Ok(snaprss_core::cleanup::stats(&db)?)
+    Ok(zrss_core::cleanup::stats(&db)?)
 }
 
 /// Mark whatever the retention rules cover as deleted. Reversible.
@@ -1228,9 +1471,9 @@ pub async fn db_stats(state: State<'_, AppState>) -> Res<snaprss_core::cleanup::
 pub async fn run_cleanup(
     state: State<'_, AppState>,
     feed_id: Option<i64>,
-) -> Res<snaprss_core::cleanup::CleanupReport> {
+) -> Res<zrss_core::cleanup::CleanupReport> {
     let mut db = state.db.lock().await;
-    Ok(snaprss_core::cleanup::run(&mut db, feed_id)?)
+    Ok(zrss_core::cleanup::run(&mut db, feed_id)?)
 }
 
 /// Permanently remove articles already marked deleted. Not reversible, so the
@@ -1239,9 +1482,9 @@ pub async fn run_cleanup(
 pub async fn purge_deleted(
     state: State<'_, AppState>,
     older_than_days: Option<i64>,
-) -> Res<snaprss_core::cleanup::CleanupReport> {
+) -> Res<zrss_core::cleanup::CleanupReport> {
     let mut db = state.db.lock().await;
-    Ok(snaprss_core::cleanup::purge_deleted(
+    Ok(zrss_core::cleanup::purge_deleted(
         &mut db,
         older_than_days,
     )?)
@@ -1250,13 +1493,13 @@ pub async fn purge_deleted(
 #[tauri::command]
 pub async fn vacuum_db(state: State<'_, AppState>) -> Res<i64> {
     let db = state.db.lock().await;
-    Ok(snaprss_core::cleanup::vacuum(&db)?)
+    Ok(zrss_core::cleanup::vacuum(&db)?)
 }
 
 #[tauri::command]
 pub async fn clear_article_cache(state: State<'_, AppState>) -> Res<usize> {
     let db = state.db.lock().await;
-    Ok(snaprss_core::cleanup::clear_article_cache(&db)?)
+    Ok(zrss_core::cleanup::clear_article_cache(&db)?)
 }
 
 /// Copy the database somewhere safe. Uses SQLite's own backup API rather than
@@ -1266,7 +1509,7 @@ pub async fn backup_db(state: State<'_, AppState>, path: String) -> Res<i64> {
     let db = state.db.lock().await;
     db.conn()
         .backup(rusqlite::DatabaseName::Main, &path, None)
-        .map_err(|e| CommandError::Invalid(format!("backup failed: {e}")))?;
+        .map_err(|e| CommandError::Invalid(format!("échec de la sauvegarde : {e}")))?;
     Ok(std::fs::metadata(&path)
         .map(|m| m.len() as i64)
         .unwrap_or(0))
@@ -1320,7 +1563,7 @@ pub struct FeedSettings {
 pub async fn feed_settings(state: State<'_, AppState>, id: i64) -> Res<FeedSettings> {
     let db = state.db.lock().await;
     let s = db.conn().query_row(
-        "SELECT id, COALESCE(text, title, 'Untitled'), xml_url, html_url,
+        "SELECT id, COALESCE(text, title, 'Sans titre'), xml_url, html_url,
                     reading_mode, load_images, save_offline, show_notification,
                     disable_update, layout_direction,
                     update_interval_enable, update_interval, update_interval_type,
@@ -1376,7 +1619,7 @@ pub async fn feed_settings(state: State<'_, AppState>, id: i64) -> Res<FeedSetti
 pub async fn save_feed_settings(state: State<'_, AppState>, s: FeedSettings) -> Res<()> {
     let title = s.title.trim();
     if title.is_empty() {
-        return Err(CommandError::Invalid("name cannot be empty".into()));
+        return Err(CommandError::Invalid("le nom ne peut pas être vide".into()));
     }
     let db = state.db.lock().await;
     db.conn().execute(
@@ -1418,6 +1661,7 @@ pub async fn save_feed_settings(state: State<'_, AppState>, s: FeedSettings) -> 
     if let Some(user) = s.sign_in_user.as_deref() {
         db.save_feed_sign_in(s.id, user, s.sign_in_password.as_deref())?;
     }
+    sync_opml(&db);
     Ok(())
 }
 
@@ -1521,7 +1765,7 @@ fn clean_colour(c: Option<String>) -> Res<Option<String>> {
         None => Ok(None),
         Some(s) if s.trim().is_empty() => Ok(None),
         Some(s) if valid_colour(&s) => Ok(Some(s.trim().to_lowercase())),
-        Some(s) => Err(CommandError::Invalid(format!("{s:?} is not a colour"))),
+        Some(s) => Err(CommandError::Invalid(format!("{s:?} n'est pas une couleur valide"))),
     }
 }
 
@@ -1529,7 +1773,7 @@ fn clean_colour(c: Option<String>) -> Res<Option<String>> {
 pub async fn save_label(state: State<'_, AppState>, draft: LabelDraft) -> Res<i64> {
     let name = draft.name.trim().to_string();
     if name.is_empty() {
-        return Err(CommandError::Invalid("a label needs a name".into()));
+        return Err(CommandError::Invalid("une étiquette doit avoir un nom".into()));
     }
     let bg = clean_colour(draft.color_bg)?;
     let fg = clean_colour(draft.color_text)?;
@@ -1663,7 +1907,7 @@ pub struct ActionRow {
     pub params: Option<String>,
 }
 
-fn filter_to_row(f: &snaprss_core::filters::Filter) -> FilterRow {
+fn filter_to_row(f: &zrss_core::filters::Filter) -> FilterRow {
     let mut feeds: Option<Vec<i64>> = f.feeds.as_ref().map(|s| s.iter().copied().collect());
     if let Some(v) = feeds.as_mut() {
         v.sort_unstable();
@@ -1701,7 +1945,7 @@ fn filter_to_row(f: &snaprss_core::filters::Filter) -> FilterRow {
 #[tauri::command]
 pub async fn filters(state: State<'_, AppState>) -> Res<Vec<FilterRow>> {
     let db = state.db.lock().await;
-    let all = snaprss_core::filters::load_filters(db.conn(), false)?;
+    let all = zrss_core::filters::load_filters(db.conn(), false)?;
     Ok(all.iter().map(filter_to_row).collect())
 }
 
@@ -1709,7 +1953,7 @@ pub async fn filters(state: State<'_, AppState>) -> Res<Vec<FilterRow>> {
 /// cannot drift from what the engine accepts.
 #[tauri::command]
 pub async fn filter_vocabulary() -> Res<serde_json::Value> {
-    use snaprss_core::filters::{Field, Op};
+    use zrss_core::filters::{Field, Op};
     let fields = [
         Field::Title,
         Field::Description,
@@ -1750,25 +1994,25 @@ pub struct FilterDraftIn {
 
 #[tauri::command]
 pub async fn save_filter(state: State<'_, AppState>, draft: FilterDraftIn) -> Res<i64> {
-    use snaprss_core::filters::{Action, Field, FilterDraft, Match, Op};
+    use zrss_core::filters::{Action, Field, FilterDraft, Match, Op};
 
     let name = draft.name.trim().to_string();
     if name.is_empty() {
-        return Err(CommandError::Invalid("a filter needs a name".into()));
+        return Err(CommandError::Invalid("un filtre doit avoir un nom".into()));
     }
 
     let mut conditions = Vec::new();
     for c in &draft.conditions {
         let field = Field::parse(&c.field)
-            .ok_or_else(|| CommandError::Invalid(format!("unknown field {:?}", c.field)))?;
+            .ok_or_else(|| CommandError::Invalid(format!("champ inconnu {:?}", c.field)))?;
         let op = Op::parse(field, &c.op).ok_or_else(|| {
-            CommandError::Invalid(format!("{:?} does not apply to {:?}", c.op, c.field))
+            CommandError::Invalid(format!("{:?} ne s'applique pas à {:?}", c.op, c.field))
         })?;
         // Reject a regex that will not compile at save time rather than
         // storing a rule that silently never fires.
         if op == Op::Regex {
             regex::Regex::new(&c.content)
-                .map_err(|e| CommandError::Invalid(format!("bad regular expression: {e}")))?;
+                .map_err(|e| CommandError::Invalid(format!("expression régulière invalide : {e}")))?;
         }
         conditions.push((field, op, c.content.clone()));
     }
@@ -1777,22 +2021,22 @@ pub async fn save_filter(state: State<'_, AppState>, draft: FilterDraftIn) -> Re
     for a in &draft.actions {
         actions.push(
             Action::parse(&a.action, a.params.as_deref())
-                .ok_or_else(|| CommandError::Invalid(format!("unknown action {:?}", a.action)))?,
+                .ok_or_else(|| CommandError::Invalid(format!("action inconnue {:?}", a.action)))?,
         );
     }
     if actions.is_empty() {
         return Err(CommandError::Invalid(
-            "a filter with no actions would do nothing".into(),
+            "un filtre sans action ne ferait rien".into(),
         ));
     }
     if Match::from_i64(draft.mode) != Match::Every && conditions.is_empty() {
         return Err(CommandError::Invalid(
-            "add a condition, or set the filter to match every article".into(),
+            "ajoutez une condition ou configurez le filtre pour correspondre à tous les articles".into(),
         ));
     }
 
     let mut db = state.db.lock().await;
-    Ok(snaprss_core::filters::save_filter(
+    Ok(zrss_core::filters::save_filter(
         db.conn_mut(),
         &FilterDraft {
             id: draft.id,
@@ -1809,21 +2053,21 @@ pub async fn save_filter(state: State<'_, AppState>, draft: FilterDraftIn) -> Re
 #[tauri::command]
 pub async fn delete_filter(state: State<'_, AppState>, id: i64) -> Res<()> {
     let db = state.db.lock().await;
-    snaprss_core::filters::delete_filter(db.conn(), id)?;
+    zrss_core::filters::delete_filter(db.conn(), id)?;
     Ok(())
 }
 
 #[tauri::command]
 pub async fn set_filter_enabled(state: State<'_, AppState>, id: i64, on: bool) -> Res<()> {
     let db = state.db.lock().await;
-    snaprss_core::filters::set_filter_enabled(db.conn(), id, on)?;
+    zrss_core::filters::set_filter_enabled(db.conn(), id, on)?;
     Ok(())
 }
 
 #[tauri::command]
 pub async fn reorder_filter(state: State<'_, AppState>, id: i64, delta: i64) -> Res<()> {
     let mut db = state.db.lock().await;
-    snaprss_core::filters::reorder_filter(db.conn_mut(), id, delta)?;
+    zrss_core::filters::reorder_filter(db.conn_mut(), id, delta)?;
     Ok(())
 }
 
@@ -1847,7 +2091,7 @@ pub async fn apply_filters_now(
     filter_id: Option<i64>,
 ) -> Res<FilterRunRow> {
     let mut db = state.db.lock().await;
-    let r = snaprss_core::filters::run_on_existing(db.conn_mut(), feed_id, filter_id)?;
+    let r = zrss_core::filters::run_on_existing(db.conn_mut(), feed_id, filter_id)?;
     db.recompute_counters()?;
     Ok(FilterRunRow {
         considered: r.considered,
@@ -1885,7 +2129,7 @@ pub async fn move_node(
                 db.conn()
                     .query_row("SELECT kind FROM feeds WHERE id = ?1", [t], |r| r.get(0))?;
             if kind != NodeKind::Folder.as_i64() {
-                return Err(CommandError::Invalid("only folders can hold feeds".into()));
+                return Err(CommandError::Invalid("seuls les dossiers peuvent contenir des flux".into()));
             }
             Some(t)
         }
@@ -1898,7 +2142,7 @@ pub async fn move_node(
     };
 
     if Some(id) == new_parent {
-        return Err(CommandError::Invalid("a folder cannot hold itself".into()));
+        return Err(CommandError::Invalid("un dossier ne peut pas se contenir lui-même".into()));
     }
     // Dropping a folder inside its own subtree would detach that whole subtree
     // from the root: it becomes a ring, and every query that walks down from
@@ -1906,7 +2150,7 @@ pub async fn move_node(
     if let Some(p) = new_parent {
         if is_descendant(&db, p, id)? {
             return Err(CommandError::Invalid(
-                "a folder cannot be moved inside itself".into(),
+                "un dossier ne peut pas être déplacé à l'intérieur de lui-même".into(),
             ));
         }
     }
@@ -1946,6 +2190,7 @@ pub async fn move_node(
         }
     }
     tx.commit()?;
+    sync_opml(&db);
     Ok(())
 }
 
@@ -1974,10 +2219,10 @@ pub async fn set_autostart(app: tauri::AppHandle, on: bool) -> Res<bool> {
     use tauri_plugin_autostart::ManagerExt;
     let mgr = app.autolaunch();
     let r = if on { mgr.enable() } else { mgr.disable() };
-    r.map_err(|e| CommandError::Invalid(format!("could not change the startup entry: {e}")))?;
+    r.map_err(|e| CommandError::Invalid(format!("impossible de modifier le démarrage automatique : {e}")))?;
     if on {
         quote_startup_entry(&app).map_err(|e| {
-            CommandError::Invalid(format!("could not change the startup entry: {e}"))
+            CommandError::Invalid(format!("impossible de modifier le démarrage automatique : {e}"))
         })?;
     }
     Ok(mgr.is_enabled().unwrap_or(on))
@@ -2049,6 +2294,10 @@ pub async fn quit_app(app: tauri::AppHandle, state: State<'_, AppState>) -> Res<
     if let Some(w) = tauri::Manager::get_webview_window(&app, "main") {
         crate::placement::save(&w).await;
     }
+    {
+        let db = state.db.lock().await;
+        sync_opml_if_nonempty(&db);
+    }
     state
         .quitting
         .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -2061,148 +2310,6 @@ pub async fn set_expanded(state: State<'_, AppState>, id: i64, expanded: bool) -
     let db = state.db.lock().await;
     db.set_expanded(id, expanded)?;
     Ok(())
-}
-
-// -------------------------------------------------------------------- updates
-
-#[derive(Debug, Serialize)]
-pub struct UpdateInfo {
-    pub version: String,
-    pub current: String,
-    pub notes: Option<String>,
-}
-
-/// Where to look for `latest.json`: a GitHub repository written `owner/name`,
-/// whose releases the release workflow publishes, or a full URL.
-/// Where releases are published. Used when `updates.repo` is empty, so a
-/// fresh install checks for updates without being set up first.
-pub const DEFAULT_UPDATE_REPO: &str = "masterrite/SnapRSS";
-
-pub fn update_endpoint(setting: &str) -> Option<url::Url> {
-    let s = setting.trim().trim_end_matches('/');
-    if s.is_empty() {
-        return None;
-    }
-    if s.starts_with("http://") || s.starts_with("https://") {
-        return url::Url::parse(s).ok();
-    }
-    let s = s.trim_start_matches("github.com/").trim_end_matches(".git");
-    let mut parts = s.split('/');
-    let (owner, name) = (parts.next()?, parts.next()?);
-    let ok = |p: &str| {
-        !p.is_empty()
-            && p.chars()
-                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
-    };
-    if parts.next().is_some() || !ok(owner) || !ok(name) {
-        return None;
-    }
-    url::Url::parse(&format!(
-        "https://github.com/{owner}/{name}/releases/latest/download/latest.json"
-    ))
-    .ok()
-}
-
-/// Check for a newer release. `None` when this is the newest.
-pub async fn find_update(app: &tauri::AppHandle) -> Res<Option<UpdateInfo>> {
-    use tauri::Manager;
-    use tauri_plugin_updater::UpdaterExt;
-    let state = app.state::<AppState>();
-    let repo: String = {
-        let db = state.db.lock().await;
-        db.conn()
-            .query_row(
-                "SELECT value FROM settings WHERE key = 'updates.repo'",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap_or_default()
-    };
-    let repo = if repo.trim().is_empty() {
-        DEFAULT_UPDATE_REPO.to_string()
-    } else {
-        repo
-    };
-    let Some(endpoint) = update_endpoint(&repo) else {
-        return Err(CommandError::Invalid(format!(
-            "\"{repo}\" in Settings → Updates is not a GitHub owner/name or a URL"
-        )));
-    };
-    let updater = app
-        .updater_builder()
-        .endpoints(vec![endpoint])
-        .and_then(|b| b.build())
-        .map_err(|e| CommandError::Invalid(format!("update check: {e}")))?;
-    let found = updater.check().await.map_err(|e| {
-        let msg = e.to_string();
-        // A release without latest.json (still being built, or published by
-        // hand) answers 404, which the updater reports as an invalid JSON.
-        if msg.contains("valid release JSON") {
-            CommandError::Invalid(
-                "No update information was found. If a new version is being published, \
-                 try again in a few minutes."
-                    .into(),
-            )
-        } else {
-            CommandError::Invalid(format!("update check: {msg}"))
-        }
-    })?;
-    let info = found.as_ref().map(|u| UpdateInfo {
-        version: u.version.clone(),
-        current: u.current_version.clone(),
-        notes: u.body.clone(),
-    });
-    *state.pending_update.lock().unwrap() = found;
-    Ok(info)
-}
-
-#[tauri::command]
-pub async fn check_update(app: tauri::AppHandle) -> Res<Option<UpdateInfo>> {
-    find_update(&app).await
-}
-
-/// Download, verify against the public key built into the app, and install.
-/// Progress goes out as `update-download`. On Windows the installer closes
-/// the app and starts the new version itself.
-#[tauri::command]
-pub async fn install_update(app: tauri::AppHandle, state: State<'_, AppState>) -> Res<()> {
-    let update = state.pending_update.lock().unwrap().take();
-    let Some(update) = update else {
-        return Err(CommandError::Invalid(
-            "no update to install; check again".into(),
-        ));
-    };
-    #[cfg(windows)]
-    if let Some(w) = tauri::Manager::get_webview_window(&app, "main") {
-        crate::placement::save(&w).await;
-    }
-    let handle = app.clone();
-    let mut got: usize = 0;
-    update
-        .download_and_install(
-            move |chunk, total| {
-                use tauri::Emitter;
-                got += chunk;
-                let _ = handle.emit(
-                    "update-download",
-                    serde_json::json!({ "got": got, "total": total }),
-                );
-            },
-            || {},
-        )
-        .await
-        .map_err(|e| {
-            let text = e.to_string();
-            CommandError::Invalid(if text.to_lowercase().contains("signature") {
-                "The download did not match its signature, so it was not installed.".into()
-            } else {
-                format!("The update could not be installed: {text}")
-            })
-        })?;
-    state
-        .quitting
-        .store(true, std::sync::atomic::Ordering::Relaxed);
-    app.restart();
 }
 
 #[cfg(test)]
@@ -2234,14 +2341,13 @@ mod tests {
                 .unwrap();
         }
         let app = tauri::test::mock_app();
-        let cfg = snaprss_fetch::FetchConfig::default();
+        let cfg = zrss_fetch::FetchConfig::default();
         app.manage(AppState {
             db: std::sync::Arc::new(tokio::sync::Mutex::new(db)),
-            http: snaprss_fetch::build_client(&cfg).unwrap(),
+            http: zrss_fetch::build_client(&cfg).unwrap(),
             fetch_cfg: cfg,
             close_to_tray: Default::default(),
             quitting: Default::default(),
-            pending_update: Default::default(),
         });
         app
     }
@@ -2387,7 +2493,7 @@ mod tests {
     #[test]
     fn a_feed_that_carries_the_whole_article_keeps_its_pictures() {
         let words = "word ".repeat(300);
-        let feed = snaprss_article::sanitise_feed_html(
+        let feed = zrss_article::sanitise_feed_html(
             &format!(
                 r#"<p>{words}</p><img src="https://img.test/1.jpg"><p>{words}</p><img src="https://img.test/2.jpg"><img src="https://img.test/3.jpg">"#
             ),
@@ -2405,7 +2511,7 @@ mod tests {
 
         // A teaser with pictures, and a page with far more text: the page
         // is shown, with the feed's lead picture restored.
-        let teaser = snaprss_article::sanitise_feed_html(
+        let teaser = zrss_article::sanitise_feed_html(
             r#"<p>Short teaser.</p><img src="https://img.test/1.jpg"><img src="https://img.test/2.jpg">"#,
             Some("https://a.test/post"),
         );
@@ -2552,37 +2658,5 @@ mod tests {
             .0
             .contains("news.deleted = 1"));
         assert!(scope_filter("nonsense").is_err());
-    }
-
-    #[test]
-    fn update_endpoint_from_the_setting() {
-        let gh = "https://github.com/me/snaprss/releases/latest/download/latest.json";
-        for v in [
-            "me/snaprss",
-            " me/snaprss/ ",
-            "github.com/me/snaprss",
-            "me/snaprss.git",
-        ] {
-            assert_eq!(
-                update_endpoint(v).map(|u| u.to_string()).as_deref(),
-                Some(gh),
-                "{v}"
-            );
-        }
-        assert_eq!(
-            update_endpoint("https://example.test/latest.json")
-                .map(|u| u.to_string())
-                .as_deref(),
-            Some("https://example.test/latest.json")
-        );
-        for bad in ["", "me", "me/snap rss", "a/b/c", "../x/y"] {
-            assert!(update_endpoint(bad).is_none(), "{bad}");
-        }
-        assert_eq!(
-            update_endpoint(DEFAULT_UPDATE_REPO)
-                .map(|u| u.to_string())
-                .as_deref(),
-            Some("https://github.com/masterrite/SnapRSS/releases/latest/download/latest.json")
-        );
     }
 }

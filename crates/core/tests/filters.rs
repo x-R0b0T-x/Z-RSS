@@ -5,8 +5,8 @@
 //! negation. A filter that silently matches everything marks a feed read.
 
 use rusqlite::params;
-use snaprss_core::filters::*;
-use snaprss_core::Db;
+use zrss_core::filters::*;
+use zrss_core::Db;
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -784,7 +784,7 @@ fn a_removed_feed_leaves_every_filter_list() {
         &[("delete", None)],
     );
     let gone: std::collections::HashSet<i64> = [57].into_iter().collect();
-    snaprss_core::filters::forget_feeds(db.conn(), &gone).unwrap();
+    zrss_core::filters::forget_feeds(db.conn(), &gone).unwrap();
     let lists: Vec<String> = db
         .conn()
         .prepare("SELECT feeds FROM filters ORDER BY id")

@@ -1,7 +1,7 @@
 //! Parses, imports and round-trips OPML, including a real QuiteRSS export.
 
-use snaprss_core::import::{export_opml, identify, import_any, opml, SourceKind};
-use snaprss_core::Db;
+use zrss_core::import::{export_opml, identify, import_any, opml, SourceKind};
+use zrss_core::Db;
 
 /// A real QuiteRSS 0.19 export, trimmed. CRLF line endings, UTF-8 titles,
 /// an HTML entity in one title, and a mix of http and https.
@@ -101,7 +101,7 @@ fn imports_the_quiterss_export() {
     assert_eq!(roots[3].text.as_deref(), Some("机核网"));
     assert!(roots
         .iter()
-        .all(|n| n.kind == snaprss_core::models::NodeKind::Feed));
+        .all(|n| n.kind == zrss_core::models::NodeKind::Feed));
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn rebuilds_nested_folders() {
     assert_eq!(names, vec!["Engineering", "Loose Feed", "Empty Folder"]);
 
     let eng = &roots[0];
-    assert_eq!(eng.kind, snaprss_core::models::NodeKind::Folder);
+    assert_eq!(eng.kind, zrss_core::models::NodeKind::Folder);
     let kids = db.children(Some(eng.id)).unwrap();
     assert_eq!(kids.len(), 2);
     assert_eq!(kids[0].text.as_deref(), Some("Kernel Notes"));
@@ -227,7 +227,7 @@ fn rejects_files_that_are_not_opml() {
 
     let mut db = Db::open_in_memory().unwrap();
     let err = import_any(&mut db, &p).unwrap_err().to_string();
-    assert!(err.contains("neither"), "unhelpful error: {err}");
+    assert!(err.contains("ni une base de données QuiteRSS ni un fichier OPML"), "unhelpful error: {err}");
     assert_eq!(db.count("feeds").unwrap(), 0);
 }
 

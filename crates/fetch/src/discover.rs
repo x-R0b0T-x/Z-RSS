@@ -78,8 +78,8 @@ pub async fn discover(
         return Ok(vec![f]);
     }
 
-    let html = snaprss_article::decode_html(&bytes, content_type.as_deref());
-    let linked = snaprss_article::feed_links(&html, &landed);
+    let html = zrss_article::decode_html(&bytes, content_type.as_deref());
+    let linked = zrss_article::feed_links(&html, &landed);
     if !linked.is_empty() {
         return Ok(linked
             .into_iter()

@@ -24,11 +24,11 @@ use crate::models::ImportReport;
 
 #[derive(Debug, thiserror::Error)]
 pub enum OpmlError {
-    #[error("not valid XML: {0}")]
+    #[error("XML invalide : {0}")]
     Xml(String),
-    #[error("no <opml> or <body> element; is this an OPML file?")]
+    #[error("aucun élément <opml> ou <body> ; s'agit-il bien d'un fichier OPML ?")]
     NotOpml,
-    #[error("io: {0}")]
+    #[error("erreur d'entrée/sortie : {0}")]
     Io(String),
     #[error(transparent)]
     Db(#[from] DbError),
@@ -418,7 +418,7 @@ pub fn export(db: &Db) -> Result<String, DbError> {
     let mut out = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n    <head>\n",
     );
-    out.push_str("        <title>SnapRSS</title>\n");
+    out.push_str("        <title>Z-RSS</title>\n");
     out.push_str(&format!(
         "        <dateCreated>{}</dateCreated>\n",
         chrono::Utc::now().to_rfc2822()
@@ -437,7 +437,7 @@ fn write_level(
 ) -> Result<(), DbError> {
     let pad = "    ".repeat(depth + 1);
     for node in db.children(parent)? {
-        let title = xml_escape(node.text.as_deref().unwrap_or("Untitled"));
+        let title = xml_escape(node.text.as_deref().unwrap_or("Sans titre"));
         match node.xml_url.as_deref().filter(|u| !u.is_empty()) {
             Some(xml_url) => {
                 out.push_str(&format!(

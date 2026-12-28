@@ -71,7 +71,7 @@ impl Db {
         Ok(out)
     }
 
-    /// Feeds with no icon that have not been looked at for a fortnight, and
+    /// Feeds with no icon that have not been looked at recently, and
     /// the address to look for one at.
     pub fn feeds_needing_icons(&self, limit: usize) -> Result<Vec<(i64, String)>, DbError> {
         let mut stmt = self.conn().prepare(
@@ -82,12 +82,76 @@ impl Db {
              ORDER BY icon_checked IS NOT NULL, id
              LIMIT ?2",
         )?;
-        let cutoff = (chrono::Utc::now() - chrono::Duration::days(14))
+        let cutoff = (chrono::Utc::now() - chrono::Duration::days(1))
             .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         let rows = stmt.query_map(rusqlite::params![cutoff, limit as i64], |r| {
             Ok((r.get(0)?, r.get(1)?))
         })?;
         rows.collect::<Result<_, _>>().map_err(Into::into)
+    }
+
+    /// Copy already-stored icons to feeds sharing the same origin (e.g.
+    /// github.com) so we never fetch the same site icon repeatedly.
+    pub fn copy_icons_by_host(&self) -> Result<usize, DbError> {
+        use std::collections::HashMap;
+        let origin_of = |site: &str| -> Option<String> {
+            let u = url::Url::parse(site.trim()).ok()?;
+            let host = u.host_str()?.to_ascii_lowercase();
+            match u.port() {
+                Some(p) => Some(format!("{}://{host}:{p}", u.scheme().to_ascii_lowercase())),
+                None => Some(format!("{}://{host}", u.scheme().to_ascii_lowercase())),
+            }
+        };
+        let mut by_origin: HashMap<String, Vec<u8>> = HashMap::new();
+        {
+            let mut stmt = self.conn().prepare(
+                "SELECT COALESCE(NULLIF(html_url, ''), xml_url), image FROM feeds
+                 WHERE kind = 1 AND image IS NOT NULL AND length(image) > 0",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                let site: String = r.get(0)?;
+                let raw: Vec<u8> = match r.get_ref(1)? {
+                    rusqlite::types::ValueRef::Blob(b) => b.to_vec(),
+                    rusqlite::types::ValueRef::Text(t) => t.to_vec(),
+                    _ => Vec::new(),
+                };
+                Ok((site, raw))
+            })?;
+            for row in rows {
+                let (site, raw) = row?;
+                if !raw.is_empty() {
+                    if let Some(orig) = origin_of(&site) {
+                        by_origin.entry(orig).or_insert(raw);
+                    }
+                }
+            }
+        }
+        if by_origin.is_empty() {
+            return Ok(0);
+        }
+        let missing: Vec<(i64, String)> = {
+            let mut stmt = self.conn().prepare(
+                "SELECT id, COALESCE(NULLIF(html_url, ''), xml_url) FROM feeds
+                 WHERE kind = 1 AND (image IS NULL OR length(image) = 0)",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<Result<_, _>>()?
+        };
+        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        let mut copied = 0usize;
+        for (id, site) in missing {
+            if let Some(orig) = origin_of(&site) {
+                if let Some(img) = by_origin.get(&orig) {
+                    let text = String::from_utf8_lossy(img);
+                    self.conn().execute(
+                        "UPDATE feeds SET image = ?1, icon_checked = ?2 WHERE id = ?3",
+                        rusqlite::params![text.as_ref(), now, id],
+                    )?;
+                    copied += 1;
+                }
+            }
+        }
+        Ok(copied)
     }
 
     /// Record the result of looking for a feed's icon: the image, or that

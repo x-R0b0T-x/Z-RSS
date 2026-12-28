@@ -6,13 +6,13 @@ async fn main() {
     let db_path = a.next().unwrap();
     let opml = a.next().unwrap();
 
-    let mut db = snaprss_core::Db::open(&db_path).unwrap();
-    let (_, r) = snaprss_core::import::import_any(&mut db, &opml).unwrap();
+    let mut db = zrss_core::Db::open(&db_path).unwrap();
+    let (_, r) = zrss_core::import::import_any(&mut db, &opml).unwrap();
     println!("imported {} feeds, {} duplicates", r.feeds, r.duplicates);
 
-    let cfg = snaprss_fetch::FetchConfig::default();
-    let client = snaprss_fetch::build_client(&cfg).unwrap();
-    let s = snaprss_fetch::update_due(&mut db, &client, &cfg, 15, 8)
+    let cfg = zrss_fetch::FetchConfig::default();
+    let client = zrss_fetch::build_client(&cfg).unwrap();
+    let s = zrss_fetch::update_due(&mut db, &client, &cfg, 15, 8)
         .await
         .unwrap();
     println!("{:?}", s);

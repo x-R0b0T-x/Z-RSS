@@ -144,9 +144,13 @@ fn show(app: &AppHandle, unread: i64, on: bool) {
         return;
     };
     let tooltip = if on && unread > 0 {
-        format!("SnapRSS · {unread} unread")
+        if unread == 1 {
+            "Z-RSS · 1 non lu".to_string()
+        } else {
+            format!("Z-RSS · {unread} non lus")
+        }
     } else {
-        "SnapRSS".to_string()
+        "Z-RSS".to_string()
     };
     let _ = tray.set_tooltip(Some(tooltip));
     let image = if on && unread > 0 {

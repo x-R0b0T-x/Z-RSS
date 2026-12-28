@@ -1,6 +1,6 @@
 [package]
-name = "snaprss-app"
-description = "SnapRSS desktop application"
+name = "zrss-app"
+description = "Application de bureau Z-RSS"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,9 +9,9 @@ license.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-snaprss-core = { path = "../core" }
-snaprss-fetch = { path = "../fetch" }
-snaprss-article = { path = "../article" }
+zrss-core = { path = "../core" }
+zrss-fetch = { path = "../fetch" }
+zrss-article = { path = "../article" }
 
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
@@ -19,7 +19,6 @@ tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
-tauri-plugin-updater = "2"
 tauri-plugin-notification = "2"
 
 rusqlite = { version = "0.32", features = ["bundled", "backup"] }
@@ -46,8 +45,10 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_LibraryLoader",
     "Win32_System_Registry",
     "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png", "test"] }
+

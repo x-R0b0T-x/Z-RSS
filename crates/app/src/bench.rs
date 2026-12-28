@@ -13,7 +13,7 @@ use tauri::Manager;
 use tokio::sync::Mutex;
 
 use crate::commands::{self, AppState};
-use snaprss_core::Db;
+use zrss_core::Db;
 
 const FEEDS: i64 = 150;
 const PER_FEED: i64 = 2000;
@@ -101,14 +101,13 @@ fn bench() {
     println!("database ready in {:.1}s", t.elapsed().as_secs_f64());
 
     let app = tauri::test::mock_app();
-    let cfg = snaprss_fetch::FetchConfig::default();
+    let cfg = zrss_fetch::FetchConfig::default();
     app.manage(AppState {
         db: Arc::new(Mutex::new(Db::open(&path).unwrap())),
-        http: snaprss_fetch::build_client(&cfg).unwrap(),
+        http: zrss_fetch::build_client(&cfg).unwrap(),
         fetch_cfg: cfg,
         close_to_tray: Default::default(),
         quitting: Default::default(),
-        pending_update: Default::default(),
     });
     let st = || app.state::<AppState>();
 
@@ -286,7 +285,7 @@ fn bench() {
             .unwrap();
 
         // A poll: every feed answers with its 50 newest items, 5 of them new.
-        let fetched: Vec<snaprss_fetch::Fetched> = (1..=FEEDS)
+        let fetched: Vec<zrss_fetch::Fetched> = (1..=FEEDS)
             .map(|feed| {
                 let mut xml = String::from("<rss version=\"2.0\"><channel><title>t</title>");
                 for n in (0..45).chain(PER_FEED..PER_FEED + 5) {
@@ -297,8 +296,8 @@ fn bench() {
                     ));
                 }
                 xml.push_str("</channel></rss>");
-                snaprss_fetch::Fetched {
-                    feed: snaprss_fetch::DueFeed {
+                zrss_fetch::Fetched {
+                    feed: zrss_fetch::DueFeed {
                         id: feed,
                         title: format!("Feed {feed}"),
                         xml_url: format!("https://f{feed}.test/rss"),
@@ -306,7 +305,7 @@ fn bench() {
                         last_modified: None,
                         credentials: None,
                     },
-                    result: Ok(snaprss_fetch::FetchOutcome::Body {
+                    result: Ok(zrss_fetch::FetchOutcome::Body {
                         bytes: xml.into_bytes(),
                         validators: Default::default(),
                         final_url: None,
@@ -318,7 +317,7 @@ fn bench() {
         let db = st().db.clone();
         time("apply_fetched: 150 feeds x 50 items, 750 new", async move {
             let mut db = db.lock().await;
-            snaprss_fetch::apply_fetched(&mut db, fetched).unwrap()
+            zrss_fetch::apply_fetched(&mut db, fetched).unwrap()
         })
         .await;
     });

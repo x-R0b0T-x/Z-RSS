@@ -1,6 +1,6 @@
 [package]
-name = "snaprss-core"
-description = "Storage, import and feed logic for SnapRSS"
+name = "zrss-core"
+description = "Stockage, import et logique de flux pour Z-RSS"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,7 +14,6 @@ regex = "1"
 url = "2"
 base64 = "0.22"
 thiserror = "2"
-tracing = "0.1"
 
 [dev-dependencies]
 tempfile = "3"

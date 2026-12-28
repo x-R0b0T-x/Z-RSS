@@ -13,11 +13,7 @@ use reqwest::header::{
 };
 use reqwest::{Client, StatusCode};
 
-pub const DEFAULT_USER_AGENT: &str = concat!(
-    "SnapRSS/",
-    env!("CARGO_PKG_VERSION"),
-    " (+https://github.com/masterrite/SnapRSS)"
-);
+pub const DEFAULT_USER_AGENT: &str = concat!("Z-RSS/", env!("CARGO_PKG_VERSION"));
 
 /// Feed formats first, then a weak fallback. Some servers content-negotiate.
 const ACCEPT_FEEDS: &str = "application/atom+xml, application/rss+xml, application/feed+json, \
@@ -25,15 +21,15 @@ const ACCEPT_FEEDS: &str = "application/atom+xml, application/rss+xml, applicati
 
 #[derive(Debug, thiserror::Error)]
 pub enum FetchError {
-    #[error("network: {0}")]
+    #[error("réseau : {0}")]
     Network(String),
     #[error("http {status}{}", if *status == 401 {
-        ": this feed needs a user name and password (feed Properties → Sign-in)"
+        ": ce flux nécessite un nom d'utilisateur et un mot de passe (Propriétés du flux → Connexion)"
     } else { "" })]
     Status { status: u16 },
-    #[error("body too large: {0} bytes")]
+    #[error("contenu trop volumineux : {0} octets")]
     TooLarge(u64),
-    #[error("bad url: {0}")]
+    #[error("URL invalide : {0}")]
     BadUrl(String),
 }
 
@@ -128,7 +124,7 @@ pub async fn fetch_as(
     url: &str,
     known: &Validators,
     cfg: &FetchConfig,
-    credentials: Option<&snaprss_core::passwords::Credentials>,
+    credentials: Option<&zrss_core::passwords::Credentials>,
 ) -> Result<FetchOutcome, FetchError> {
     let parsed = url::Url::parse(url).map_err(|e| FetchError::BadUrl(e.to_string()))?;
     if !matches!(parsed.scheme(), "http" | "https") {
@@ -225,7 +221,7 @@ pub async fn fetch_as(
 /// same rule that picks the saved password for a feed, and not from https to
 /// plain http, where anyone on the way could read it.
 fn may_resend_credentials(asked: &url::Url, landed: &url::Url) -> bool {
-    use snaprss_core::passwords::server_of;
+    use zrss_core::passwords::server_of;
     landed != asked
         && server_of(landed.as_str()) == server_of(asked.as_str())
         && !(asked.scheme() == "https" && landed.scheme() != "https")

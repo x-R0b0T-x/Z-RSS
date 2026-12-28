@@ -4,7 +4,7 @@ use chrono::Utc;
 use futures::stream::{self, StreamExt};
 use reqwest::Client;
 
-use snaprss_core::{Db, DbError};
+use zrss_core::{Db, DbError};
 
 use crate::http::{fetch_as, FetchConfig, FetchError, FetchOutcome, Validators};
 use crate::ingest::{ingest, IngestReport, IngestRules};

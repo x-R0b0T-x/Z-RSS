@@ -20,7 +20,7 @@ fn is_audio(path: &std::path::Path) -> bool {
 }
 
 /// Sounds and notifications for one finished update.
-pub fn announce(app: &AppHandle, summary: &snaprss_fetch::UpdateSummary) {
+pub fn announce(app: &AppHandle, summary: &zrss_fetch::UpdateSummary) {
     for path in &summary.sounds {
         play(app, path);
     }
@@ -38,10 +38,10 @@ fn notify(app: &AppHandle, notices: &[(String, String)]) {
             let mut body: Vec<String> =
                 many.iter().take(4).map(|(_, a)| format!("• {a}")).collect();
             if many.len() > 4 {
-                body.push(format!("and {} more", many.len() - 4));
+                body.push(format!("et {} de plus", many.len() - 4));
             }
             (
-                format!("{} new articles matched your filters", many.len()),
+                format!("{} nouveaux articles correspondent à vos filtres", many.len()),
                 body.join("\n"),
             )
         }
@@ -96,13 +96,15 @@ pub fn play(app: &AppHandle, path: &str) {
 pub async fn read_sound(path: String) -> Res<tauri::ipc::Response> {
     let p = std::path::PathBuf::from(path.trim());
     if !is_audio(&p) {
-        return Err(CommandError::Invalid("not a sound file".into()));
+        return Err(CommandError::Invalid(
+            "ce fichier n'est pas un fichier audio".into(),
+        ));
     }
     let meta = std::fs::metadata(&p)
         .map_err(|e| CommandError::Invalid(format!("{}: {e}", p.display())))?;
     if meta.len() > MAX_SOUND_BYTES {
         return Err(CommandError::Invalid(
-            "that sound file is over 10 MB".into(),
+            "ce fichier audio dépasse 10 Mo".into(),
         ));
     }
     let bytes =
@@ -116,12 +118,12 @@ pub async fn test_sound(app: AppHandle, path: String) -> Res<()> {
     let p = std::path::Path::new(path.trim());
     if !is_audio(p) {
         return Err(CommandError::Invalid(
-            "choose a sound file (.wav, .mp3, .ogg …)".into(),
+            "choisissez un fichier audio (.wav, .mp3, .ogg …)".into(),
         ));
     }
     if !p.exists() {
         return Err(CommandError::Invalid(format!(
-            "{} does not exist",
+            "{} n'existe pas",
             p.display()
         )));
     }

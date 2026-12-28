@@ -1,86 +1,106 @@
 <p align="center">
-<img width="1440" height="930" alt="Snipaste_2026-09-24_20-21-55" src="https://github.com/user-attachments/assets/90c18bcf-f998-4ddb-8474-47a0ed1132ab"/>
+  <img src="crates/app/icons/128x128.png" width="96" height="96" alt="Logo Z-RSS" />
 </p>
 
-# SnapRSS
-An RSS feed reader inspired by QuiteRSS in Rust and uses Tauri frontend. For my own use. Written by Claude using Opus 5.5. Icon and name are by me.
+<h1 align="center">Z-RSS v1.0</h1>
 
-I've been using QuiteRSS for years. But it has fell out of maintenance and the interface has become outdated and clunky. Apparently it's quite a spaghetti code, too, making migration from Qt 5 to modern Qt 6 hard, according to discussions in its Issues page. Thanks to the advent of agentic AI, I now have the tools to realize my ideas without paying my programmer friend way more than I could afford to build something he definitely won't have time to maintain. So here it is, QuiteRSS rewritten from scratch in Rust. Hmm? Learn coding myself? What do I do for a living, established content creator with a handful of free time and brain bandwidth?
+<p align="center">
+  Lecteur de flux RSS et Atom <strong>portable</strong>, léger et entièrement en <strong>français</strong> pour Windows.<br/>
+  Fork de <a href="https://github.com/masterrite/SnapRSS"><strong>SnapRSS</strong></a>.
+</p>
 
-## Features
+## Remerciements
 
-It's an RSS feed reader... What else do you want? Check out the settings to find out what else this thing can do.
+Un grand merci à **[@masterrite](https://github.com/masterrite)** pour avoir créé **[SnapRSS](https://github.com/masterrite/SnapRSS)**, pour son excellente idée de réécrire l'esprit de QuiteRSS en Rust/Tauri, et pour m'avoir autorisé à réaliser ce fork.
 
-I'm too lazy to write a full thing but here's a short list:
-- themes
-- customizable toolbars
-- labels, rules, and filters
-- keyboard shortcuts
-- automatic updater
+## Ce qui change et a été ajouté par rapport à SnapRSS
 
-------- Everything below are written by Claude and trimmed by me -------
+- **Interface entièrement en français et rebranding en Z-RSS v1.0** :
+  - Traduction complète de l'interface HTML/JavaScript, des menus, paramètres, raccourcis, dialogues, infobulles, notifications et erreurs backend Rust.
+  - Nouvelles icônes Z-RSS multi-résolutions (`icon.ico`, PNG, logo de la page *À propos*) et renommage des crates (`zrss-core`, `zrss-fetch`, `zrss-article`, `zrss-app`).
+  - Dates et nombres formatés en `fr-FR`, tailles affichées en `o / Ko / Mo / Go`.
+  - Suppression du système de mise à jour tiers (`tauri-plugin-updater` retiré).
+- **Thème unique Sombre & Compact, vue Classique uniquement** :
+  - L'application démarre directement en **Sombre**, densité **Compact** et disposition **Classique**, sans sélecteurs superflus.
+- **Mode portable propre (sans fenêtre console)** :
+  - Exécutable Windows compilé en mode release GUI (`WINDOWS_GUI`, sans fenêtre DOS).
+  - Synchronisation automatique de `Z-RSS.opml` à côté de `Z-RSS.exe` : importé automatiquement si la base est vide, puis sauvegardé automatiquement à chaque modification des flux/dossiers et à la fermeture.
+  - Le dossier portable reste minimal :
+    - `Z-RSS.exe`
+    - `Z-RSS.opml`
+    - `Desktop.ini` (optionnel, pour l'icône du dossier Windows)
+  - La base de cache SQLite reste dans `%APPDATA%\com.zrss.app\zrss.db`.
+- **Navigation clavier complète** :
+  - `↑` / `↓` pour parcourir les dossiers, les flux RSS, les catégories et la liste d'articles (`Shift+↑` / `Shift+↓` étend la sélection).
+  - `→` pour ouvrir un dossier (ou entrer dans son premier enfant, ou passer directement à la liste d'articles depuis un flux).
+  - `←` pour refermer un dossier (ou remonter au dossier parent, ou revenir de la liste d'articles vers l'arbre des flux).
+  - `Début` / `Fin` pour sauter au premier / dernier élément.
+- **Ouverture des liens en arrière-plan** :
+  - Cliquer sur **Ouvrir dans le navigateur** (ou `B`, `Entrée`, double-clic, lien dans un article) ouvre la page dans votre navigateur par défaut **en arrière-plan** pour rester sur Z-RSS.
+- **Favicons rapides et fiables** :
+  - Déduplication par domaine (`scheme://host[:port]`) pour ne pas interroger 150 fois un même site (ex. GitHub).
+  - Copie locale instantanée des favicons déjà connues entre flux du même domaine.
+  - Téléchargement parallèle par lots dès le démarrage avec en-têtes `Accept` adaptés aux pages HTML et aux images.
+- **Sauvegarde OPML automatique tous les 3 jours** :
+  - Création en arrière-plan d'une sauvegarde datée `Z-RSS-YYYY-MM-DD.opml` dans `%APPDATA%\com.zrss.app\backups\` toutes les 72 h (rotation automatique sur les **10** dernières sauvegardes).
+  - Date de la dernière sauvegarde affichée dans **Paramètres → Stockage et nettoyage**.
+- **Nettoyage automatique & optimisation mémoire** :
+  - Rétention par défaut fixée à **14 jours** pour les articles lus (les articles **non lus**, **favoris** et **étiquetés** restent protégés).
+  - Purge définitive automatique des anciens articles lus > 14 jours (stub d'identité conservé pour éviter leur réapparition), `wal_checkpoint(TRUNCATE)`, `PRAGMA optimize`, `PRAGMA shrink_memory` et `VACUUM` lorsque des lignes sont purgées.
+  - Cache mémoire SQLite limité (`PRAGMA cache_size = -8000`, `PRAGMA temp_store = MEMORY`).
 
-## Installing
+## Raccourcis clavier
 
-Download the `-setup.exe` installer from the repository's Releases page and
-run.
-
-SnapRSS checks for updates three minutes after starting and
-once a day. It shows a bar when a new version is ready.
-
-## Moving from QuiteRSS
-
-Click **Import** and choose either file:
-
-- **QuiteRSS's database** (`feeds.db` in its profile folder) brings over
-  everything: feeds, folders, articles, read and starred state, labels,
-  filters and saved passwords.
-- **An OPML file** (QuiteRSS: Feeds → Export Feeds) brings subscriptions and
-  folders only.
-
-**Export** writes OPML 2.0 with your subscriptions and folders.
-
-## Keyboard shortcuts
-
-| Key | Action |
+| Touche | Action |
 |---|---|
-| `J` / `K` | Next / previous article |
-| `Shift+J` / `Shift+K` | Extend the selection |
-| `S` | Star |
-| `M` | Toggle read |
-| `Shift+M` | Mark all as read |
-| `L` | Labels |
-| `B` or `Enter` | Open in browser |
-| `Delete` | Delete the selected articles, or the selected feed when the tree has focus |
-| `Ctrl+Z` | Undo the last delete, restore or mark-all-read |
-| `Ctrl+A` / `Escape` | Select all / clear the selection |
-| `/` | Search |
-| `F5` | Update all feeds |
-| `Ctrl+,` | Settings |
+| `↑` / `↓` | Se déplacer dans les dossiers, les flux et les articles |
+| `←` / `→` | Ouvrir/refermer un dossier ou passer entre flux et articles |
+| `Début` / `Fin` | Premier / dernier élément |
+| `J` / `K` | Article suivant / précédent |
+| `Shift+J` / `Shift+K` | Étendre la sélection vers le bas / le haut |
+| `S` | Ajouter ou retirer des favoris |
+| `M` | Marquer comme lu / non lu |
+| `Shift+M` | Tout marquer comme lu |
+| `L` | Étiquettes |
+| `B` ou `Entrée` | Ouvrir dans le navigateur (en arrière-plan) |
+| `Suppr` | Supprimer les articles sélectionnés, ou le flux sélectionné si l'arbre a le focus |
+| `Ctrl+Z` | Annuler la dernière suppression, restauration ou action « tout marquer comme lu » |
+| `Ctrl+A` / `Échap` | Tout sélectionner / effacer la sélection |
+| `/` | Rechercher |
+| `F5` | Actualiser tous les flux |
+| `Ctrl+N` | Ajouter un flux |
+| `Ctrl+,` | Paramètres |
+| `Ctrl+Q` | Quitter |
 
-## Database path
+## Utilisation portable
 
-    %APPDATA%\com.snaprss.app\snaprss.db
+1. Téléchargez `Z-RSS.exe` depuis la page [Releases](https://github.com/x-R0b0T-x/Z-RSS/releases).
+2. Placez `Z-RSS.exe` dans le dossier de votre choix.
+3. Lancez-le (sans installation). Votre fichier `Z-RSS.opml` sera automatiquement créé/chargé et maintenu à jour dans ce même dossier.
 
-Theme, density, layout, toolbar arrangement and pane sizes are per-machine
-preferences and are kept by the window itself, not in the database.
+> **Import depuis QuiteRSS ou un autre lecteur** : utilisez le bouton **Importer** pour charger un fichier OPML ou une base QuiteRSS (`feeds.db`).
 
-## Building from source
+## Compilation depuis les sources
 
-You need Rust, the MSVC build tools and WebView2 on Windows.
+Prérequis sous Windows : Rust, les outils de build MSVC et WebView2.
 
-    cargo install tauri-cli --version "^2.0.0" --locked
-    cd crates/app
-    cargo tauri dev        # run it
-    cargo tauri build      # installer in target/release/bundle/nsis/
+```powershell
+cargo test --workspace
+cargo build --release -p zrss-app
+```
 
-## Project layout
+L'exécutable optimisé (sans fenêtre console) est généré dans `target/release/zrss-app.exe`.
 
-    crates/core/      database, import, OPML, retention, filters
-    crates/fetch/     downloading feeds, scheduling, saving new articles
-    crates/article/   extracting and cleaning article text
-    crates/app/       the window: Tauri shell, ui/ frontend, ui-test/ checks
+## Structure du projet
 
-## License
+```text
+crates/core/      base de données, import/export OPML, rétention, filtres
+crates/fetch/     téléchargement des flux, favicons, planification, ingestion
+crates/article/   extraction et nettoyage du contenu des articles
+crates/app/       application Tauri, interface ui/ et tests ui-test/
+```
 
-Apache-2.0. See `LICENSE` and `NOTICE`.
+## Licence
+
+Apache-2.0. Voir [`LICENSE`](LICENSE) et [`NOTICE`](NOTICE).
+Basé sur [SnapRSS](https://github.com/masterrite/SnapRSS) de [@masterrite](https://github.com/masterrite).

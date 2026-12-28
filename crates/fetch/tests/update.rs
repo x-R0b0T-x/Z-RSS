@@ -4,8 +4,8 @@
 //! to write code that looks like it sends validators and quietly does not.
 
 use chrono::{Duration, Utc};
-use snaprss_core::Db;
-use snaprss_fetch::{
+use zrss_core::Db;
+use zrss_fetch::{
     build_client, due_feeds, fetch, ingest, schedule, update_feed, DueFeed, FetchConfig,
     FetchOutcome, IngestRules, UpdateOutcome, Validators,
 };
@@ -690,9 +690,9 @@ fn ingest_without_filters_is_unchanged() {
 // found in review
 // ---------------------------------------------------------------------------
 
-use snaprss_fetch::{apply_fetched, parse_feed, Fetched};
+use zrss_fetch::{apply_fetched, parse_feed, Fetched};
 
-fn body(xml: &str) -> Result<FetchOutcome, snaprss_fetch::FetchError> {
+fn body(xml: &str) -> Result<FetchOutcome, zrss_fetch::FetchError> {
     Ok(FetchOutcome::Body {
         bytes: xml.as_bytes().to_vec(),
         validators: Validators::default(),
@@ -884,7 +884,7 @@ fn a_purged_article_does_not_come_back_as_new() {
             [],
         )
         .unwrap();
-    snaprss_core::cleanup::purge_deleted(&mut db, None).unwrap();
+    zrss_core::cleanup::purge_deleted(&mut db, None).unwrap();
 
     let r = ingest(&mut db, id, &parsed, &rules).unwrap();
     assert_eq!(r.inserted, 0, "still in the feed, already seen");
@@ -943,7 +943,7 @@ fn a_feed_whose_write_fails_is_marked_failed_and_the_rest_are_written() {
 // second review
 // ---------------------------------------------------------------------------
 
-use snaprss_fetch::parse_feed_with;
+use zrss_fetch::parse_feed_with;
 
 #[tokio::test]
 async fn a_small_gzip_that_unpacks_huge_is_refused_while_it_arrives() {
@@ -975,7 +975,7 @@ async fn a_small_gzip_that_unpacks_huge_is_refused_while_it_arrives() {
     )
     .await;
     assert!(
-        matches!(r, Err(snaprss_fetch::FetchError::TooLarge(_))),
+        matches!(r, Err(zrss_fetch::FetchError::TooLarge(_))),
         "{r:?}"
     );
 }
@@ -1045,7 +1045,7 @@ fn the_audio_enclosure_wins_over_a_thumbnail() {
 
 #[test]
 fn chinese_feed_dates() {
-    use snaprss_fetch::dates::parse;
+    use zrss_fetch::dates::parse;
     let at = |s: &str| {
         chrono::DateTime::parse_from_rfc3339(s)
             .unwrap()
@@ -1189,7 +1189,7 @@ fn relative_links_resolve_against_where_the_feed_came_from() {
 // third review
 // ---------------------------------------------------------------------------
 
-fn poll(db: &mut Db, id: i64, xml: &str) -> snaprss_fetch::IngestReport {
+fn poll(db: &mut Db, id: i64, xml: &str) -> zrss_fetch::IngestReport {
     let rules = IngestRules::load(db, id).unwrap();
     ingest(
         db,
@@ -1284,7 +1284,7 @@ fn a_purged_stub_is_never_rewritten() {
             [],
         )
         .unwrap();
-    snaprss_core::cleanup::purge_deleted(&mut db, None).unwrap();
+    zrss_core::cleanup::purge_deleted(&mut db, None).unwrap();
     for body in ["big body", "edited body"] {
         let r = poll(&mut db, id, &xml(body));
         assert_eq!((r.inserted, r.updated), (0, 0), "{r:?}");
@@ -1300,7 +1300,7 @@ fn a_purged_stub_is_never_rewritten() {
 
 #[test]
 fn hour_24_is_the_next_day_and_a_bare_date_is_read_in_the_feeds_zone() {
-    use snaprss_fetch::dates::parse;
+    use zrss_fetch::dates::parse;
     let at = |s: &str| {
         chrono::DateTime::parse_from_rfc3339(s)
             .unwrap()

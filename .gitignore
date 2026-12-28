@@ -1,0 +1,17 @@
+# Build artifacts
+/target/
+**/node_modules/
+
+# Local databases & personal feeds
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.opml
+
+# Binaries & logs
+**/*.exe
+**/*.log
+
+# Python cache
+__pycache__/
+*.pyc

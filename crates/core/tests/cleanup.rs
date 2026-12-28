@@ -2,8 +2,8 @@
 //! protections get tested harder than the rules do.
 
 use chrono::{Duration, Utc};
-use snaprss_core::cleanup::{self, Retention};
-use snaprss_core::Db;
+use zrss_core::cleanup::{self, Retention};
+use zrss_core::Db;
 
 fn ts(days_ago: i64) -> String {
     (Utc::now() - Duration::days(days_ago)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
@@ -609,7 +609,7 @@ fn the_starred_count_leaves_out_deleted_articles() {
 fn compacting_leaves_no_large_wal_file_behind() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("c.db");
-    let mut db = snaprss_core::Db::open(&path).unwrap();
+    let mut db = zrss_core::Db::open(&path).unwrap();
     db.conn()
         .execute(
             "INSERT INTO feeds(kind, text, xml_url) VALUES(1, 'f', 'https://f.test/')",
@@ -746,4 +746,74 @@ fn purging_an_item_with_only_a_description_keeps_the_description() {
         })
         .unwrap();
     assert_eq!(body, None);
+}
+
+#[test]
+fn optimize_storage_purges_old_read_articles_and_keeps_unread_starred_and_recent() {
+    let db_res = Db::open_in_memory().unwrap();
+    let mut db = db_res;
+    db.conn()
+        .execute(
+            "INSERT INTO feeds(kind, text, xml_url) VALUES(1, 'Test', 'https://t.test/rss')",
+            [],
+        )
+        .unwrap();
+    let feed = db.conn().last_insert_rowid();
+    db.conn()
+        .execute(
+            "INSERT INTO settings(key, value) VALUES('cleanup.max_age_days', '14')",
+            [],
+        )
+        .unwrap();
+
+    // 1. Article lu vieux de 20 jours -> doit être purgé (deleted = 2, contenu vidé)
+    db.conn()
+        .execute(
+            "INSERT INTO news(feed_id, guid, title, content, article_html, published, received, read, starred, deleted)
+             VALUES(?1, 'old_read', 'Old Read', 'full body', '<p>html</p>', ?2, ?2, 1, 0, 0)",
+            rusqlite::params![feed, ts(20)],
+        )
+        .unwrap();
+    // 2. Article non lu vieux de 20 jours -> protégé
+    db.conn()
+        .execute(
+            "INSERT INTO news(feed_id, guid, title, content, published, received, read, starred, deleted)
+             VALUES(?1, 'old_unread', 'Old Unread', 'body', ?2, ?2, 0, 0, 0)",
+            rusqlite::params![feed, ts(20)],
+        )
+        .unwrap();
+    // 3. Article favori lu vieux de 20 jours -> protégé
+    db.conn()
+        .execute(
+            "INSERT INTO news(feed_id, guid, title, content, published, received, read, starred, deleted)
+             VALUES(?1, 'old_starred', 'Old Starred', 'body', ?2, ?2, 1, 1, 0)",
+            rusqlite::params![feed, ts(20)],
+        )
+        .unwrap();
+    // 4. Article lu récent (5 jours) -> conservé
+    db.conn()
+        .execute(
+            "INSERT INTO news(feed_id, guid, title, content, published, received, read, starred, deleted)
+             VALUES(?1, 'recent_read', 'Recent Read', 'body', ?2, ?2, 1, 0, 0)",
+            rusqlite::params![feed, ts(5)],
+        )
+        .unwrap();
+
+    let report = zrss_core::cleanup::optimize_storage(&mut db, false).unwrap();
+    assert_eq!(report.by_age, 1);
+    assert_eq!(report.purged, 1);
+
+    let state = |guid: &str| -> (i64, Option<String>, Option<String>) {
+        db.conn()
+            .query_row(
+                "SELECT deleted, content, article_html FROM news WHERE guid = ?1",
+                [guid],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(state("old_read"), (2, None, None));
+    assert_eq!(state("old_unread").0, 0);
+    assert_eq!(state("old_starred").0, 0);
+    assert_eq!(state("recent_read").0, 0);
 }

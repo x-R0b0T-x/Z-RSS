@@ -7,8 +7,8 @@
 
 use chrono::{DateTime, Duration, Utc};
 
-use snaprss_core::passwords::{server_of, Credentials};
-use snaprss_core::{Db, DbError};
+use zrss_core::passwords::{server_of, Credentials};
+use zrss_core::{Db, DbError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DueFeed {

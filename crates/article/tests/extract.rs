@@ -1,7 +1,7 @@
 //! The sanitiser tests are the important ones. Extraction quality is a matter
 //! of degree; a `<script>` reaching the reading pane is a bug with teeth.
 
-use snaprss_article::{
+use zrss_article::{
     extract, keep_lead_image, resolve_lazy_images, sanitise_feed_html, to_plain_text,
 };
 
@@ -323,12 +323,12 @@ fn data_urls_are_images_only_never_links() {
 fn reading_time_counts_cjk_characters() {
     let zh: String = "机核网发布了新的文章".repeat(450); // 4,500 characters
     assert!(
-        snaprss_article::read_minutes(&zh) >= 9,
+        zrss_article::read_minutes(&zh) >= 9,
         "{}",
-        snaprss_article::read_minutes(&zh)
+        zrss_article::read_minutes(&zh)
     );
     let en = "word ".repeat(450);
-    assert_eq!(snaprss_article::read_minutes(&en), 2);
+    assert_eq!(zrss_article::read_minutes(&en), 2);
 }
 
 #[test]
@@ -336,15 +336,15 @@ fn pages_are_decoded_in_their_own_charset() {
     let page = "<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=gb2312\"><title>机核</title></head><body><p>中文正文</p></body></html>";
     let (gbk, _, _) = encoding_rs::GBK.encode(page);
     // From <meta>.
-    assert!(snaprss_article::decode_html(&gbk, None).contains("中文正文"));
+    assert!(zrss_article::decode_html(&gbk, None).contains("中文正文"));
     // From the header, which wins over a wrong <meta>.
     let (big5, _, _) = encoding_rs::BIG5.encode("<meta charset=\"utf-8\"><p>繁體中文</p>");
     assert!(
-        snaprss_article::decode_html(&big5, Some("text/html; charset=big5")).contains("繁體中文")
+        zrss_article::decode_html(&big5, Some("text/html; charset=big5")).contains("繁體中文")
     );
     // Plain UTF-8 still works.
     assert!(
-        snaprss_article::decode_html("<p>中文</p>".as_bytes(), Some("text/html")).contains("中文")
+        zrss_article::decode_html("<p>中文</p>".as_bytes(), Some("text/html")).contains("中文")
     );
 }
 
@@ -383,7 +383,7 @@ fn named_placeholder_files_and_empty_lazy_attributes() {
 #[test]
 fn title_entities() {
     assert_eq!(
-        snaprss_article::decode_entities("AT&amp;T &nbsp;news &#8212; ok &bogus;"),
+        zrss_article::decode_entities("AT&amp;T &nbsp;news &#8212; ok &bogus;"),
         "AT&T  news — ok &bogus;"
     );
 }
@@ -422,16 +422,16 @@ fn icon_links_honour_base_href_like_feed_links() {
         <link rel="icon" href="fav.png">
         <link rel="alternate" type="application/rss+xml" href="feed.xml"></head></html>"#;
     assert_eq!(
-        snaprss_article::icon_links(html, "https://site.test/blog/"),
+        zrss_article::icon_links(html, "https://site.test/blog/"),
         ["https://cdn.test/assets/fav.png"]
     );
     assert_eq!(
-        snaprss_article::feed_links(html, "https://site.test/blog/")[0].url,
+        zrss_article::feed_links(html, "https://site.test/blog/")[0].url,
         "https://cdn.test/assets/feed.xml"
     );
     // Without one, the page's own address.
     assert_eq!(
-        snaprss_article::icon_links(
+        zrss_article::icon_links(
             r#"<link rel="icon" href="fav.png">"#,
             "https://site.test/blog/"
         ),
@@ -482,7 +482,7 @@ fn a_webtoon_episode_is_its_panels_and_the_creators_note() {
     assert_eq!(a.title.as_deref(), Some("Nerd and Jock Ep 348"));
     // The feed's own preview image is the first panel: not shown twice.
     let summary = r#"<img src="https://swebtoon-phinf.pstatic.net/20260925_81/panel1_PNG/a.png">"#;
-    assert_eq!(snaprss_article::keep_lead_image(&a.html, summary), a.html);
+    assert_eq!(zrss_article::keep_lead_image(&a.html, summary), a.html);
 }
 
 #[test]
@@ -496,7 +496,7 @@ fn a_page_that_is_not_webtoon_is_not_read_as_one() {
 
 #[test]
 fn data_url_and_a_transparency_png_are_a_lazy_image() {
-    let out = snaprss_article::resolve_lazy_images(
+    let out = zrss_article::resolve_lazy_images(
         r#"<p><img src="https://static.test/image/bg_transparency.png" data-url="https://img.test/real.jpg"></p>"#,
     );
     assert!(out.contains(r#"src="https://img.test/real.jpg""#), "{out}");
@@ -504,7 +504,7 @@ fn data_url_and_a_transparency_png_are_a_lazy_image() {
 
 #[test]
 fn the_feeds_own_text_wins_when_it_has_the_words_and_more_pictures() {
-    use snaprss_article::feed_is_fuller;
+    use zrss_article::feed_is_fuller;
     let words = "一段正文。".repeat(200);
     let feed = format!(
         r#"<p>{words}</p><img src="https://i.test/1.jpg"><img src="https://i.test/2.jpg">"#

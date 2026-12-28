@@ -17,8 +17,8 @@ use chrono::{DateTime, Utc};
 use feed_rs::model::{Entry, Feed as ParsedFeed};
 use rusqlite::{params, OptionalExtension, Transaction};
 
-use snaprss_core::filters::{self, Candidate, Engine};
-use snaprss_core::{Db, DbError};
+use zrss_core::filters::{self, Candidate, Engine};
+use zrss_core::{Db, DbError};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct IngestReport {
@@ -150,7 +150,7 @@ fn transcode_by_header(bytes: &[u8], content_type: Option<&str>) -> Option<Vec<u
     if declares {
         return None;
     }
-    let enc = snaprss_article::charset_from_content_type(content_type?)?;
+    let enc = zrss_article::charset_from_content_type(content_type?)?;
     if enc == encoding_rs::UTF_8 {
         return None;
     }
@@ -315,7 +315,7 @@ fn entry_body(entry: &Entry) -> (Option<String>, Option<String>) {
     let plain = |t: &mediatype::MediaTypeBuf| t.essence().to_string() == "text/plain";
     let summary = entry.summary.as_ref().map(|t| {
         if plain(&t.content_type) {
-            snaprss_article::text_to_html(&t.content)
+            zrss_article::text_to_html(&t.content)
         } else {
             t.content.clone()
         }
@@ -326,7 +326,7 @@ fn entry_body(entry: &Entry) -> (Option<String>, Option<String>) {
         .and_then(|c| {
             let body = c.body.clone()?;
             Some(if plain(&c.content_type) {
-                snaprss_article::text_to_html(&body)
+                zrss_article::text_to_html(&body)
             } else {
                 body
             })
@@ -341,9 +341,9 @@ fn entry_body(entry: &Entry) -> (Option<String>, Option<String>) {
 fn entry_title(entry: &Entry) -> Option<String> {
     let t = entry.title.as_ref()?;
     let text = if t.content_type.essence().to_string() == "text/html" {
-        snaprss_article::to_plain_text(&t.content)
+        zrss_article::to_plain_text(&t.content)
     } else {
-        snaprss_article::decode_entities(&t.content)
+        zrss_article::decode_entities(&t.content)
     };
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     (!text.is_empty()).then_some(text)

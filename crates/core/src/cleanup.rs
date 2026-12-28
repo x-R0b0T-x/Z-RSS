@@ -356,6 +356,69 @@ pub fn vacuum(db: &Db) -> Result<i64, DbError> {
     Ok((before - db_bytes(db)?).max(0))
 }
 
+/// Rétention complète et optimisation mémoire/base en une seule passe :
+/// 1. Applique les règles de rétention configurées (`run`).
+/// 2. Purge définitivement les articles déjà dans la corbeille qui sont :
+///    - soit lus et âgés de plus de 14 jours,
+///    - soit supprimés depuis plus de 7 jours.
+///    (Les non lus, favoris et étiquetés restent protégés.)
+/// 3. Libère les pages inutilisées et le cache mémoire SQLite.
+pub fn optimize_storage(db: &mut Db, vacuum_if_purged: bool) -> Result<CleanupReport, DbError> {
+    let mut report = run(db, None)?;
+    let now = Utc::now();
+    let age_cutoff = (now - Duration::days(14)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let trash_cutoff = (now - Duration::days(7)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+
+    let before_bytes = db_bytes(db)?;
+    let purged = {
+        let tx = db.conn_mut().transaction()?;
+        tx.prepare_cached(
+            "DELETE FROM news_labels WHERE news_id IN (
+                 SELECT id FROM news
+                 WHERE deleted = 1
+                   AND ((read <> 0 AND COALESCE(published, received) < ?1)
+                        OR COALESCE(delete_date, '') < ?2)
+             )",
+        )?
+        .execute(params![&age_cutoff, &trash_cutoff])?;
+
+        let n = tx
+            .prepare_cached(
+                "UPDATE news SET deleted = 2, read = 1, new = 0, starred = 0,
+                        description = CASE WHEN TRIM(IFNULL(guid, '')) = '' AND TRIM(IFNULL(link_href, '')) = ''
+                                                AND TRIM(IFNULL(title, '')) = ''
+                                           THEN description END,
+                        content = NULL, article_html = NULL, article_fetched = NULL,
+                        author_name = NULL, author_uri = NULL, author_email = NULL, category = NULL,
+                        comments = NULL, source = NULL, rights = NULL,
+                        enclosure_url = NULL, enclosure_type = NULL, enclosure_length = NULL
+                 WHERE deleted = 1
+                   AND ((read <> 0 AND COALESCE(published, received) < ?1)
+                        OR COALESCE(delete_date, '') < ?2)",
+            )?
+            .execute(params![&age_cutoff, &trash_cutoff])?;
+        tx.commit()?;
+        n
+    };
+    report.purged = purged;
+
+    if purged > 0 {
+        db.recompute_counters()?;
+    }
+
+    let _ = db
+        .conn()
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA optimize; PRAGMA shrink_memory;");
+
+    if vacuum_if_purged && purged > 0 {
+        report.bytes_freed = vacuum(db)?;
+    } else {
+        report.bytes_freed = (before_bytes - db_bytes(db)?).max(0);
+    }
+
+    Ok(report)
+}
+
 fn db_bytes(db: &Db) -> Result<i64, DbError> {
     let page_size: i64 = db.conn().query_row("PRAGMA page_size", [], |r| r.get(0))?;
     let page_count: i64 = db.conn().query_row("PRAGMA page_count", [], |r| r.get(0))?;

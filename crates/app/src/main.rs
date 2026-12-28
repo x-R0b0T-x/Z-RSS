@@ -10,8 +10,8 @@ mod tray_badge;
 
 use std::sync::Arc;
 
-use snaprss_core::Db;
-use snaprss_fetch::{build_client, FetchConfig};
+use zrss_core::Db;
+use zrss_fetch::{build_client, FetchConfig};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
@@ -35,7 +35,7 @@ fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "snaprss=info,warn".into()),
+                .unwrap_or_else(|_| "zrss=info,warn".into()),
         )
         .init();
 
@@ -48,9 +48,6 @@ fn main() {
             reveal(app)
         }))
         .plugin(tauri_plugin_opener::init())
-        // Endpoints are set per check from the `updates.repo` setting; the
-        // public key the downloads are verified against is in tauri.conf.json.
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -66,10 +63,54 @@ fn main() {
             // ~/Library/Application Support/SnapRSS on macOS.
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
-            let path = dir.join("snaprss.db");
+            let path = dir.join("zrss.db");
             tracing::info!(?path, "opening database");
 
-            let db = Db::open(&path)?;
+            let mut db = Db::open(&path)?;
+
+            // Rétention par défaut à 14 jours pour les articles lus (initialisée
+            // une seule fois afin de respecter toute modification ultérieure).
+            let ret_init = db
+                .conn()
+                .query_row(
+                    "SELECT 1 FROM settings WHERE key = 'init.retention_14d'",
+                    [],
+                    |_| Ok(()),
+                )
+                .is_ok();
+            if !ret_init {
+                let _ = db.conn().execute(
+                    "INSERT OR IGNORE INTO settings(key, value) VALUES('cleanup.max_age_days', '14')",
+                    [],
+                );
+                let _ = db.conn().execute(
+                    "INSERT INTO settings(key, value) VALUES('init.retention_14d', '1')
+                     ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    [],
+                );
+            }
+
+            // Mode portable : importe Z-RSS.opml placé à côté de l'exécutable
+            // si la base est vide, ou l'exporte s'il n'existe pas encore.
+            let feed_count: i64 = db
+                .conn()
+                .query_row("SELECT COUNT(*) FROM feeds", [], |r| r.get(0))
+                .unwrap_or(0);
+            if let Some(opml_path) = commands::portable_opml_path() {
+                if feed_count == 0 && opml_path.is_file() {
+                    match zrss_core::import::opml::import_file(&mut db, &opml_path) {
+                        Ok(r) => tracing::info!(
+                            ?opml_path,
+                            folders = r.folders,
+                            feeds = r.feeds,
+                            "imported portable OPML"
+                        ),
+                        Err(e) => tracing::warn!(?opml_path, error = %e, "failed to import portable OPML"),
+                    }
+                } else if feed_count > 0 && !opml_path.exists() {
+                    commands::sync_opml(&db);
+                }
+            }
 
             // Settings that have to be known before the window is shown or the
             // first poll runs. Read from this connection rather than opening
@@ -107,7 +148,6 @@ fn main() {
                 fetch_cfg: cfg.clone(),
                 close_to_tray: close_to_tray.clone(),
                 quitting,
-                pending_update: Default::default(),
             });
 
             setup_tray(app.handle())?;
@@ -178,6 +218,53 @@ fn main() {
                 }
             }
 
+            // Background favicon lookup shortly after startup so icons appear
+            // quickly without blocking the first paint.
+            {
+                let h = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                    icons::refresh_in_background(&h, 500);
+                });
+            }
+
+            // Maintenance initiale légère (15 s après démarrage) : purge des
+            // articles lus > 14 jours, optimisation mémoire SQLite et sauvegarde
+            // OPML automatique si la dernière a plus de 3 jours.
+            {
+                let h = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+                    let state = h.state::<AppState>();
+                    let mut db = state.db.lock().await;
+                    let changed = match zrss_core::cleanup::optimize_storage(&mut db, true) {
+                        Ok(r) if !r.is_empty() => {
+                            tracing::info!(
+                                by_read = r.by_read,
+                                by_age = r.by_age,
+                                by_count = r.by_count,
+                                purged = r.purged,
+                                bytes_freed = r.bytes_freed,
+                                "initial optimize_storage"
+                            );
+                            true
+                        }
+                        Ok(_) => false,
+                        Err(e) => {
+                            tracing::warn!(error = %e, "initial optimize_storage failed");
+                            false
+                        }
+                    };
+                    commands::maybe_backup_opml(&h, &db);
+                    drop(db);
+                    if changed {
+                        tray_badge::refresh(&h).await;
+                        use tauri::Emitter;
+                        let _ = h.emit("feeds-updated", 0);
+                    }
+                });
+            }
+
             // Background updater. Feeds are only fetched when their own
             // interval says so; this loop just wakes up and asks.
             let handle = app.handle().clone();
@@ -222,55 +309,35 @@ fn main() {
                         placement::save(&w).await;
                     }
 
-                    // New version: a few minutes after start, then daily.
-                    if ticks == UPDATE_CHECK_FIRST_TICK
-                        || ticks.is_multiple_of(UPDATE_CHECK_EVERY_TICKS)
-                    {
-                        let auto = {
-                            let state = handle.state::<AppState>();
-                            let db = state.db.lock().await;
-                            db.conn()
-                                .query_row(
-                                    "SELECT value FROM settings WHERE key = 'updates.auto'",
-                                    [],
-                                    |r| r.get::<_, String>(0),
-                                )
-                                .map(|v| v != "0")
-                                .unwrap_or(true)
-                        };
-                        if auto {
-                            match commands::find_update(&handle).await {
-                                Ok(Some(info)) => {
-                                    use tauri::Emitter;
-                                    let _ = handle.emit("update-available", &info);
-                                }
-                                Ok(None) => {}
-                                // Offline, or no release published yet: nothing to say.
-                                Err(e) => tracing::info!(error = %e, "update check"),
-                            }
-                        }
-                    }
-
-                    // Retention, hourly. Deliberately only the reversible half:
-                    // an automatic run never removes a row, so a rule set by
-                    // mistake costs nothing but a trip to the Deleted folder.
+                    // Maintenance horaire : effacement des articles lus > 14 jours,
+                    // optimisation mémoire/SQLite et sauvegarde OPML tous les 3 jours.
                     if ticks.is_multiple_of(CLEANUP_EVERY_TICKS) {
                         let state = handle.state::<AppState>();
                         let mut db = state.db.lock().await;
-                        match snaprss_core::cleanup::run(&mut db, None) {
+                        let changed = match zrss_core::cleanup::optimize_storage(&mut db, true) {
                             Ok(r) if !r.is_empty() => {
                                 tracing::info!(
                                     by_read = r.by_read,
                                     by_age = r.by_age,
                                     by_count = r.by_count,
-                                    "cleanup"
+                                    purged = r.purged,
+                                    bytes_freed = r.bytes_freed,
+                                    "optimize_storage"
                                 );
-                                drop(db);
-                                use tauri::Emitter;
-                                let _ = handle.emit("feeds-updated", 0);
+                                true
                             }
-                            Ok(_) => {}
-                            Err(e) => tracing::warn!(error = %e, "cleanup failed"),
+                            Ok(_) => false,
+                            Err(e) => {
+                                tracing::warn!(error = %e, "optimize_storage failed");
+                                false
+                            }
+                        };
+                        commands::maybe_backup_opml(&handle, &db);
+                        drop(db);
+                        if changed {
+                            tray_badge::refresh(&handle).await;
+                            use tauri::Emitter;
+                            let _ = handle.emit("feeds-updated", 0);
                         }
                     }
 
@@ -278,8 +345,8 @@ fn main() {
                         continue;
                     }
 
-                    // Icons for feeds without one, a dozen a minute, alongside.
-                    icons::refresh_in_background(&handle, 12);
+                    // Icons for feeds without one, deduplicated by host.
+                    icons::refresh_in_background(&handle, 100);
 
                     // Fetch with the lock released. Holding it across the
                     // network is what made the whole app stall for as long as
@@ -288,7 +355,7 @@ fn main() {
                     let due = {
                         let db = state.db.lock().await;
                         let global = global_interval_minutes(&db);
-                        match snaprss_fetch::due_feeds(&db, chrono::Utc::now(), global) {
+                        match zrss_fetch::due_feeds(&db, chrono::Utc::now(), global) {
                             Ok(f) => f,
                             Err(e) => {
                                 tracing::warn!(error = %e, "due_feeds failed");
@@ -305,7 +372,7 @@ fn main() {
                     // when the button was pressed.
                     let h = handle.clone();
                     let fetched =
-                        snaprss_fetch::fetch_all(&state.http, &state.fetch_cfg, due, 6, move |p| {
+                        zrss_fetch::fetch_all(&state.http, &state.fetch_cfg, due, 6, move |p| {
                             use tauri::Emitter;
                             let _ = h.emit(
                                 "update-progress",
@@ -318,7 +385,7 @@ fn main() {
                         .await;
 
                     let mut db = state.db.lock().await;
-                    match snaprss_fetch::apply_fetched(&mut db, fetched) {
+                    match zrss_fetch::apply_fetched(&mut db, fetched) {
                         Ok(s) if s.attempted > 0 => {
                             tracing::info!(
                                 attempted = s.attempted,
@@ -357,6 +424,12 @@ fn main() {
                 {
                     api.prevent_close();
                     let _ = window.hide();
+                } else {
+                    let db = state.db.clone();
+                    tauri::async_runtime::block_on(async move {
+                        let db = db.lock().await;
+                        commands::sync_opml_if_nonempty(&db);
+                    });
                 }
             }
         })
@@ -414,25 +487,24 @@ fn main() {
             commands::autostart_enabled,
             commands::set_close_to_tray,
             commands::quit_app,
-            commands::check_update,
-            commands::install_update,
+            commands::open_url_background,
         ])
         .run(tauri::generate_context!())
-        .expect("failed to start SnapRSS");
+        .expect("échec du démarrage de Z-RSS");
 }
 
 /// Tray icon with a small menu. Left-clicking it toggles the window, which is
 /// what every tray app on Windows does.
 fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Show SnapRSS", true, None::<&str>)?;
-    let update = MenuItem::with_id(app, "update", "Update all feeds", true, None::<&str>)?;
-    let mark_read = MenuItem::with_id(app, "markread", "Mark all read", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Afficher Z-RSS", true, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", "Actualiser tous les flux", true, None::<&str>)?;
+    let mark_read = MenuItem::with_id(app, "markread", "Tout marquer comme lu", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &update, &mark_read, &quit])?;
 
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().unwrap())
-        .tooltip("SnapRSS")
+        .tooltip("Z-RSS")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -463,6 +535,13 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
                     placement::save_now(&w);
                 }
                 let state = app.state::<AppState>();
+                {
+                    let db = state.db.clone();
+                    tauri::async_runtime::block_on(async move {
+                        let db = db.lock().await;
+                        commands::sync_opml_if_nonempty(&db);
+                    });
+                }
                 state
                     .quitting
                     .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -495,9 +574,6 @@ fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         .build(app)?;
     Ok(())
 }
-
-const UPDATE_CHECK_FIRST_TICK: u64 = 3;
-const UPDATE_CHECK_EVERY_TICKS: u64 = 24 * 60;
 
 /// The "Update every" setting. Read on every tick so a change applies without
 /// a restart.

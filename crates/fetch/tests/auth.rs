@@ -1,7 +1,7 @@
 //! Feeds that need a user name and password.
 
-use snaprss_core::Db;
-use snaprss_fetch::{all_feeds, apply_fetched, build_client, fetch_all, FetchConfig};
+use zrss_core::Db;
+use zrss_fetch::{all_feeds, apply_fetched, build_client, fetch_all, FetchConfig};
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -84,7 +84,7 @@ async fn without_a_password_the_error_says_what_is_needed() {
         .conn()
         .query_row("SELECT status FROM feeds WHERE id = 1", [], |r| r.get(0))
         .unwrap();
-    assert!(status.contains("user name and password"), "{status}");
+    assert!(status.contains("nom d'utilisateur et un mot de passe"), "{status}");
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn filter_sounds_and_notices_reach_the_app() {
         <item><guid>a</guid><title>Big sale today</title></item>
         <item><guid>b</guid><title>Another sale</title></item>
         <item><guid>c</guid><title>Nothing special</title></item></channel></rss>"#;
-    let feed = snaprss_fetch::DueFeed {
+    let feed = zrss_fetch::DueFeed {
         id: 1,
         title: "Deals".into(),
         xml_url: "https://d.test/rss".into(),
@@ -168,9 +168,9 @@ fn filter_sounds_and_notices_reach_the_app() {
     };
     let s = apply_fetched(
         &mut db,
-        vec![snaprss_fetch::Fetched {
+        vec![zrss_fetch::Fetched {
             feed,
-            result: Ok(snaprss_fetch::FetchOutcome::Body {
+            result: Ok(zrss_fetch::FetchOutcome::Body {
                 bytes: rss.as_bytes().to_vec(),
                 validators: Default::default(),
                 final_url: None,
@@ -213,8 +213,8 @@ fn a_blank_password_keeps_the_sites_saved_one() {
 /// stand in for the two ports.
 #[tokio::test]
 async fn a_password_survives_a_redirect_to_another_port_on_the_same_host() {
-    use snaprss_core::passwords::Credentials;
-    use snaprss_fetch::{fetch_as, Validators};
+    use zrss_core::passwords::Credentials;
+    use zrss_fetch::{fetch_as, Validators};
 
     let target = MockServer::start().await;
     Mock::given(method("GET"))
@@ -254,8 +254,8 @@ async fn a_password_survives_a_redirect_to_another_port_on_the_same_host() {
 /// The same redirect to another host never carries the password there.
 #[tokio::test]
 async fn a_password_is_never_sent_to_the_host_a_redirect_leads_to() {
-    use snaprss_core::passwords::Credentials;
-    use snaprss_fetch::{fetch_as, FetchError, Validators};
+    use zrss_core::passwords::Credentials;
+    use zrss_fetch::{fetch_as, FetchError, Validators};
 
     let target = MockServer::start().await;
     Mock::given(method("GET"))

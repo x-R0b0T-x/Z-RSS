@@ -1,12 +1,12 @@
 [package]
-name = "snaprss-fetch"
-description = "Feed fetching, parsing and ingestion for SnapRSS"
+name = "zrss-fetch"
+description = "Récupération, analyse et ingestion de flux pour Z-RSS"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-snaprss-core = { path = "../core" }
+zrss-core = { path = "../core" }
 feed-rs = "2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "rustls-tls-native-roots", "gzip", "brotli", "system-proxy"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
@@ -19,7 +19,7 @@ url = "2"
 encoding_rs = "0.8"
 regex = "1"
 mediatype = "0.21.0"
-snaprss-article = { path = "../article" }
+zrss-article = { path = "../article" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }
@@ -27,3 +27,4 @@ wiremock = "0.6"
 tempfile = "3"
 flate2 = "1"
 encoding_rs = "0.8"
+
