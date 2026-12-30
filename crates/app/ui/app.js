@@ -1252,11 +1252,11 @@ function choose({ title, options }) {
 }
 
 function toast(msg) {
-  const t = $("#toast");
-  t.textContent = msg;
-  t.classList.add("show");
-  clearTimeout(t._h);
-  t._h = setTimeout(() => t.classList.remove("show"), 2200);
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._h);
+  el._h = setTimeout(() => el.classList.remove("show"), 2200);
 }
 /// Apply the colours carried on `data-bg` / `data-fg`.
 ///
@@ -1312,8 +1312,8 @@ function when(iso) {
 /// articles were grouped under Today and shown with no day.
 function daysAgo(d) {
   const a = new Date(d); a.setHours(0, 0, 0, 0);
-  const t = new Date(); t.setHours(0, 0, 0, 0);
-  return Math.round((t - a) / 86400000);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.round((today - a) / 86400000);
 }
 function dayKey(iso) {
   const d = new Date(iso); if (isNaN(d)) return t("older");
@@ -1334,9 +1334,9 @@ function setStarButton(el, on) {
   el.classList.toggle("on", !!on);
   // Only the icon changes: replacing the whole button dropped its text label,
   // and the tooltip named S even when the shortcut had been changed.
-  const t = document.createElement("template");
-  t.innerHTML = on ? STAR_SOLID : STAR_OUTLINE;
-  const icon = t.content.firstElementChild;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = on ? STAR_SOLID : STAR_OUTLINE;
+  const icon = tpl.content.firstElementChild;
   icon.setAttribute("aria-hidden", "true");
   const old = el.querySelector("svg");
   if (old) {
@@ -1917,9 +1917,9 @@ function reconcileList(before) {
     }
     let n = rowNodes.get(i.id);
     if (!n || before.get(i.id) !== JSON.stringify(i)) {
-      const t = document.createElement("template");
-      t.innerHTML = rowHtml(i, paper);
-      n = t.content.firstElementChild;
+      const tpl = document.createElement("template");
+      tpl.innerHTML = rowHtml(i, paper);
+      n = tpl.content.firstElementChild;
       fresh.push(n);
     }
     want.push(n);
@@ -2184,10 +2184,10 @@ function redrawRows(ids) {
     const node = rowNode(id);
     const item = itemById(id);
     if (!node || !item) continue;
-    const t = document.createElement("template");
-    t.innerHTML = rowHtml(item, paper);
-    const fresh = t.content.firstElementChild;
-    paint(t.content);
+    const tpl = document.createElement("template");
+    tpl.innerHTML = rowHtml(item, paper);
+    const fresh = tpl.content.firstElementChild;
+    paint(tpl.content);
     node.replaceWith(fresh);
     rowNodes.set(id, fresh);
     if (paper && state.current?.id === id) fillOpenCard(el);
@@ -2202,11 +2202,11 @@ function appendRows(added) {
   if (added.length) {
     const before = state.items[state.items.length - added.length - 1];
     const groupOf = listGrouper();
-    const t = document.createElement("template");
-    t.innerHTML = rowsHtml(added, before && groupOf ? groupOf(before) : null);
-    paint(t.content);
-    if (rowNodes) t.content.querySelectorAll(".item").forEach((n) => rowNodes.set(Number(n.dataset.id), n));
-    el.append(t.content);
+    const tpl = document.createElement("template");
+    tpl.innerHTML = rowsHtml(added, before && groupOf ? groupOf(before) : null);
+    paint(tpl.content);
+    if (rowNodes) tpl.content.querySelectorAll(".item").forEach((n) => rowNodes.set(Number(n.dataset.id), n));
+    el.append(tpl.content);
   }
   if (state.more) el.insertAdjacentHTML("beforeend", `<div class="more">${esc(t("loadingMore"))}</div>`);
 }
@@ -2220,10 +2220,10 @@ function refreshRowIcons() {
     if (!icon) continue;
     const want = state.icons[i.feed_id] || null;
     if ((icon.tagName === "IMG" ? icon.getAttribute("src") : null) === want) continue;
-    const t = document.createElement("template");
-    t.innerHTML = feedIcon(i.feed_id, i.feed_title, "tiny feed");
-    paint(t.content);
-    icon.replaceWith(t.content);
+    const tpl = document.createElement("template");
+    tpl.innerHTML = feedIcon(i.feed_id, i.feed_title, "tiny feed");
+    paint(tpl.content);
+    icon.replaceWith(tpl.content);
   }
 }
 
@@ -5184,8 +5184,8 @@ document.addEventListener("keydown", (e) => {
   // Navigation au clavier dans l'arbre des flux dès que le focus est sur le
   // fond de fenêtre (sans avoir à cliquer d'abord).
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
-    const t = e.target;
-    if (t === document.body || t === document.documentElement) {
+    const targetEl = e.target;
+    if (targetEl === document.body || targetEl === document.documentElement) {
       const target = document.querySelector('#tree .node[aria-current="true"]')
                   || document.querySelector('#tree .node');
       if (target) {
@@ -5206,9 +5206,9 @@ document.addEventListener("keydown", (e) => {
     // Enter on a button, a tree row or a menu item belongs to that element;
     // opening the article as well sent it to the browser twice, or on top
     // of switching feeds.
-    const t = e.target;
-    const plain = t === document.body || t.closest?.("#list, #article");
-    if (plain && !t.closest?.("button, a, [role=button], select") && settingOn("reading.enter_opens_browser")) {
+    const targetEl = e.target;
+    const plain = targetEl === document.body || targetEl.closest?.("#list, #article");
+    if (plain && !targetEl.closest?.("button, a, [role=button], select") && settingOn("reading.enter_opens_browser")) {
       $("#openext").click();
     }
   }
