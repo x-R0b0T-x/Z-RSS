@@ -529,3 +529,138 @@ fn the_feeds_own_text_wins_when_it_has_the_words_and_more_pictures() {
     // A comic: pictures and no words on either side.
     assert!(feed_is_fuller(r#"<img src="a"><img src="b">"#, "<p></p>"));
 }
+
+#[test]
+fn drupal_cover_image_stays_at_top_and_related_views_block_is_dropped() {
+    let page = r#"<!doctype html>
+<html><head>
+  <title>VA - Drumcode Presents: 2026 | Flact</title>
+  <meta name="twitter:image" content="https://flact.net/sites/default/files/drumcode-cover.jpg" />
+</head><body>
+  <div class="region region-content">
+    <section id="block-system-main" class="block block-system clearfix">
+      <article id="node-30477" class="node node-release node-promoted clearfix">
+        <header>
+          <span property="dc:title" content="Drumcode Presents: 2026" class="rdf-meta element-hidden"></span>
+        </header>
+        <div class="field-content media blog-media">
+          <div class="field field-name-field-cover field-type-image field-label-hidden">
+            <div class="field-items">
+              <div class="field-item even">
+                <a href="https://flact.net/sites/default/files/drumcode-cover.jpg">
+                  <img src="https://flact.net/sites/default/files/styles/medium_300/public/drumcode-cover.jpg?itok=abc" width="300" height="300" alt="" title="VA - Drumcode Presents: 2026 FLAC download" />
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="media-body">
+            <h5><a href="/artist/va">VA</a> - Drumcode Presents: 2026 - <a href="/year/2026">2026</a></h5>
+            <dl>
+              <dt>Genre</dt><dd><a href="/genres/techno">Techno</a></dd>
+              <dt>Label</dt><dd><a href="/label/drumcode">Drumcode</a></dd>
+              <dt>Catno</dt><dd>DC364</dd>
+              <dt>Tracks</dt><dd>28</dd>
+              <dt>Quality</dt><dd>FLAC 1036 kbps 44100 Hz</dd>
+              <dt>Size</dt><dd>1156 mb</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="tracklist">
+          <h3>Tracklist</h3>
+          <p>A full release compilation from Drumcode featuring twenty-eight tracks curated for club play and home listening across modern techno styles.</p>
+          <table>
+            <thead><tr><th>#</th><th>Artist</th><th>Title</th><th>Duration</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>Adam Beyer</td><td>Close Your Eyes (Original Mix)</td><td>06:01</td></tr>
+              <tr><td>2</td><td>Mark Reeve</td><td>Feed My Fire (Original Mix)</td><td>04:38</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+    <section id="block-views-more-from-artist-block" class="block block-views clearfix">
+      <div class="view view-more-from-artist view-id-more_from_artist">
+        <div class="view-header"><h2>more albums from <a href="/artist/va">VA</a>:</h2></div>
+        <div class="view-content">
+          <div class="views-field views-field-field-cover"><div class="field-content"><a href="/album/1"><img src="https://flact.net/sites/default/files/styles/medium/public/rel-1.jpg" width="220" height="220" alt="" /></a></div></div>
+          <div class="views-field views-field-field-cover"><div class="field-content"><a href="/album/2"><img src="https://flact.net/sites/default/files/styles/medium/public/rel-2.jpg" width="220" height="220" alt="" /></a></div></div>
+          <div class="views-field views-field-field-cover"><div class="field-content"><a href="/album/3"><img src="https://flact.net/sites/default/files/styles/medium/public/rel-3.jpg" width="220" height="220" alt="" /></a></div></div>
+          <div class="views-field views-field-field-cover"><div class="field-content"><a href="/album/4"><img src="https://flact.net/sites/default/files/styles/medium/public/rel-4.jpg" width="220" height="220" alt="" /></a></div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</body></html>"#;
+
+    let a = extract(
+        page,
+        "https://flact.net/album/30477/va-drumcode-presents-2026-2026",
+    )
+    .unwrap();
+    let cover_pos = a
+        .html
+        .find("drumcode-cover.jpg")
+        .unwrap_or_else(|| panic!("cover image missing from extracted html: {}", a.html));
+    let tracklist_pos = a.html.find("Tracklist").expect("Tracklist missing");
+    let label_pos = a.html.find("Drumcode").expect("Drumcode missing");
+    assert!(
+        cover_pos < tracklist_pos,
+        "cover image should appear before Tracklist: {}",
+        a.html
+    );
+    assert!(
+        cover_pos < label_pos,
+        "cover image should appear before Drumcode metadata: {}",
+        a.html
+    );
+    for related in ["rel-1.jpg", "rel-2.jpg", "rel-3.jpg", "rel-4.jpg"] {
+        assert!(
+            !a.html.contains(related),
+            "related album image {related} leaked into article: {}",
+            a.html
+        );
+    }
+}
+
+#[test]
+fn meta_lead_image_rescues_article_when_body_has_no_images() {
+    let no_img_page = r#"<!doctype html>
+<html><head>
+  <title>Release Notes</title>
+  <meta property="og:image" content="/covers/hero.jpg">
+  <meta property="og:image:alt" content="Hero cover">
+</head><body>
+  <article>
+    <h1>Release Notes</h1>
+    <p>This article has plenty of readable text so Readability extracts the body cleanly, even though the hero image only appears in page metadata rather than inside the article body.</p>
+    <p>A second paragraph provides additional context to ensure normal extraction thresholds are satisfied without relying on fallbacks for text.</p>
+  </article>
+</body></html>"#;
+
+    let a = extract(no_img_page, "https://example.test/post/1").unwrap();
+    assert!(
+        a.html.starts_with(r#"<p><img src="https://example.test/covers/hero.jpg" alt="Hero cover""#),
+        "expected og:image at top of article: {}",
+        a.html
+    );
+
+    let with_img_page = r#"<!doctype html>
+<html><head>
+  <title>Release Notes</title>
+  <meta property="og:image" content="https://example.test/covers/og.jpg">
+</head><body>
+  <article>
+    <h1>Release Notes</h1>
+    <p>This article already contains an inline image, so the Open Graph meta image must not be prepended as a duplicate banner at the top of the reading pane.</p>
+    <p><img src="https://example.test/covers/inline.jpg" alt="Inline"></p>
+  </article>
+</body></html>"#;
+
+    let b = extract(with_img_page, "https://example.test/post/2").unwrap();
+    assert!(b.html.contains("inline.jpg"), "{}", b.html);
+    assert!(
+        !b.html.contains("og.jpg"),
+        "og:image should not be prepended when body already has an image: {}",
+        b.html
+    );
+}

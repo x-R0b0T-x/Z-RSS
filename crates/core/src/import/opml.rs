@@ -24,11 +24,11 @@ use crate::models::ImportReport;
 
 #[derive(Debug, thiserror::Error)]
 pub enum OpmlError {
-    #[error("XML invalide : {0}")]
+    #[error("invalid XML: {0}")]
     Xml(String),
-    #[error("aucun élément <opml> ou <body> ; s'agit-il bien d'un fichier OPML ?")]
+    #[error("no <opml> or <body> element; is this really an OPML file?")]
     NotOpml,
-    #[error("erreur d'entrée/sortie : {0}")]
+    #[error("I/O error: {0}")]
     Io(String),
     #[error(transparent)]
     Db(#[from] DbError),
@@ -437,7 +437,7 @@ fn write_level(
 ) -> Result<(), DbError> {
     let pad = "    ".repeat(depth + 1);
     for node in db.children(parent)? {
-        let title = xml_escape(node.text.as_deref().unwrap_or("Sans titre"));
+        let title = xml_escape(node.text.as_deref().unwrap_or("Untitled"));
         match node.xml_url.as_deref().filter(|u| !u.is_empty()) {
             Some(xml_url) => {
                 out.push_str(&format!(

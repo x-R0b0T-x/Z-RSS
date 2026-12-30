@@ -1,107 +1,114 @@
 <p align="center">
-  <img src="crates/app/icons/128x128.png" width="96" height="96" alt="Logo Z-RSS" />
+  <img src="crates/app/icons/128x128.png" width="96" height="96" alt="Z-RSS Logo" />
 </p>
 
-<h1 align="center">Z-RSS v1.0</h1>
+<h1 align="center">Z-RSS v1.1</h1>
 
 <p align="center">
-  Lecteur de flux RSS et Atom <strong>portable</strong>, léger et entièrement en <strong>français</strong> pour <strong>Windows et Linux</strong>.<br/>
-  Fork de <a href="https://github.com/masterrite/SnapRSS"><strong>SnapRSS</strong></a>.
+  A lightweight, <strong>portable</strong> RSS & Atom reader for <strong>Windows and Linux</strong>.<br/>
+  English by default with built-in <strong>French</strong> language support (Settings → General).<br/>
+  Fork of <a href="https://github.com/masterrite/SnapRSS"><strong>SnapRSS</strong></a>.
 </p>
 
-## Remerciements
+## Thanks
 
-Un grand merci à **[@masterrite](https://github.com/masterrite)** pour avoir créé **[SnapRSS](https://github.com/masterrite/SnapRSS)**, pour son excellente idée de réécrire l'esprit de QuiteRSS en Rust/Tauri, et pour m'avoir autorisé à réaliser ce fork.
+A huge thank you to **[@masterrite](https://github.com/masterrite)** for creating **[SnapRSS](https://github.com/masterrite/SnapRSS)**, for the great idea of rebuilding the QuiteRSS spirit in Rust/Tauri, and for allowing this fork.
 
-## Ce qui change et a été ajouté par rapport à SnapRSS
+## What's new in v1.1
 
-- **Interface entièrement en français et rebranding en Z-RSS v1.0** :
-  - Traduction complète de l'interface HTML/JavaScript, des menus, paramètres, raccourcis, dialogues, infobulles, notifications et erreurs backend Rust.
-  - Nouvelles icônes Z-RSS multi-résolutions (`icon.ico`, PNG, logo de la page *À propos*) et renommage des crates (`zrss-core`, `zrss-fetch`, `zrss-article`, `zrss-app`).
-  - Dates et nombres formatés en `fr-FR`, tailles affichées en `o / Ko / Mo / Go`.
-  - Suppression du système de mise à jour tiers (`tauri-plugin-updater` retiré).
-- **Thème unique Sombre & Compact, vue Classique uniquement** :
-  - L'application démarre directement en **Sombre**, densité **Compact** et disposition **Classique**, sans sélecteurs superflus.
-- **Mode portable propre (Windows & Linux)** :
-  - **Windows** : exécutable compilé en mode release GUI (`WINDOWS_GUI`, sans fenêtre DOS).
-  - **Linux** : paquet **`.AppImage` portable** (sans installation) et paquet **`.deb`** (Debian, Ubuntu, Linux Mint, Pop!_OS).
-  - Synchronisation automatique de `Z-RSS.opml` à côté de `Z-RSS.exe` (Windows) ou à côté du fichier `.AppImage` (Linux, via `APPIMAGE`) : importé automatiquement si la base est vide, puis sauvegardé automatiquement à chaque modification des flux/dossiers et à la fermeture.
-  - La base de cache SQLite reste dans :
-    - Windows : `%APPDATA%\com.zrss.app\zrss.db`
-    - Linux : `~/.local/share/com.zrss.app/zrss.db`
-- **Navigation clavier complète** :
-  - `↑` / `↓` pour parcourir les dossiers, les flux RSS, les catégories et la liste d'articles (`Shift+↑` / `Shift+↓` étend la sélection).
-  - `→` pour ouvrir un dossier (ou entrer dans son premier enfant, ou passer directement à la liste d'articles depuis un flux).
-  - `←` pour refermer un dossier (ou remonter au dossier parent, ou revenir de la liste d'articles vers l'arbre des flux).
-  - `Début` / `Fin` pour sauter au premier / dernier élément.
-- **Ouverture des liens en arrière-plan** :
-  - Cliquer sur **Ouvrir dans le navigateur** (ou `B`, `Entrée`, double-clic, lien dans un article) ouvre la page dans votre navigateur par défaut **en arrière-plan** pour rester sur Z-RSS.
-  - *Note Linux* : la reprise de focus fonctionne sous X11 ; sous **Wayland**, le système bloque par sécurité le vol/retour de focus entre fenêtres.
-- **Favicons rapides et fiables** :
-  - Déduplication par domaine (`scheme://host[:port]`) pour ne pas interroger 150 fois un même site (ex. GitHub).
-  - Copie locale instantanée des favicons déjà connues entre flux du même domaine.
-  - Téléchargement parallèle par lots dès le démarrage avec en-têtes `Accept` adaptés aux pages HTML et aux images.
-- **Sauvegarde OPML automatique tous les 3 jours** :
-  - Création en arrière-plan d'une sauvegarde datée `Z-RSS-YYYY-MM-DD.opml` dans le dossier `backups/` de l'application (`%APPDATA%\com.zrss.app\backups\` sous Windows, `~/.local/share/com.zrss.app/backups/` sous Linux) toutes les 72 h, avec rotation automatique sur les **10** dernières sauvegardes.
-  - Date de la dernière sauvegarde affichée dans **Paramètres → Stockage et nettoyage**.
-- **Nettoyage automatique & optimisation mémoire** :
-  - Rétention par défaut fixée à **14 jours** pour les articles lus (les articles **non lus**, **favoris** et **étiquetés** restent protégés).
-  - Purge définitive automatique des anciens articles lus > 14 jours (stub d'identité conservé pour éviter leur réapparition), `wal_checkpoint(TRUNCATE)`, `PRAGMA optimize`, `PRAGMA shrink_memory` et `VACUUM` lorsque des lignes sont purgées.
-  - Cache mémoire SQLite limité (`PRAGMA cache_size = -8000`, `PRAGMA temp_store = MEMORY`).
+- **Internationalization (EN / FR)** :
+  - Entire application is now in **English by default**, including menus, settings, dialogs, shortcuts, tray menu, tooltips, notifications, and backend errors.
+  - Built-in **Language selector** in **Settings → General** to switch live between **English** and **Français** (updates UI, dates, numbers, units, shortcut key labels, tray menu, and tooltip without restarting).
+- **Fixed article cover image extraction** :
+  - Fixed Drupal pages (e.g. `flact.net`) where `field-label-hidden` caused Readability to mistakenly discard the main album cover at the top of the article.
+  - Stripped sibling Drupal Views "related / more from artist" blocks outside `<article>` so unrelated thumbnails no longer pile up at the bottom.
+  - Added an `og:image` / `twitter:image` fallback lead image when Readability extracts an article with no images at all.
+  - One-time automatic cache refresh (`repair.article_extract_v11`) so previously opened articles re-extract cleanly.
 
-## Raccourcis clavier
+## Features (from v1.0)
 
-| Touche | Action |
+- **Single Dark & Compact theme, Classic view** :
+  - Launches directly in **Dark**, **Compact** density, and **Classic** layout with no unnecessary theme/layout clutter.
+  - Third-party updater removed (`tauri-plugin-updater` stripped).
+- **Clean portable mode (Windows & Linux)** :
+  - **Windows**: compiled as a GUI release binary (`WINDOWS_GUI`, no DOS console window).
+  - **Linux**: portable **`.AppImage`** (no install needed) and **`.deb`** package (Debian, Ubuntu, Linux Mint, Pop!_OS).
+  - Automatic sync of `Z-RSS.opml` beside `Z-RSS.exe` (Windows) or beside the `.AppImage` (Linux, via `APPIMAGE`): auto-imported on empty database, then kept in sync on feed/folder changes and on exit.
+  - SQLite cache stays in `%APPDATA%\com.zrss.app\zrss.db` (Windows) or `~/.local/share/com.zrss.app/zrss.db` (Linux).
+- **Full keyboard navigation** :
+  - `↑` / `↓` through folders, feeds, categories, and articles (`Shift+↑` / `Shift+↓` extends selection).
+  - `→` opens a folder (or enters its first child, or moves into the article list).
+  - `←` closes a folder (or moves up to its parent, or returns from the article list to the tree).
+  - `Home` / `End` jump to first / last item.
+- **Background browser opening** :
+  - **Open in browser** (`B`, `Enter`, double-click, article links) opens pages in the default browser **in the background** so you stay on Z-RSS.
+  - *Linux note*: focus restoration works on X11; Wayland blocks cross-window focus stealing by design.
+- **Fast, reliable favicons** :
+  - Host-deduplicated fetching (`scheme://host[:port]`) with local reuse across feeds from the same domain.
+  - Parallel batch fetching at startup with proper HTML/image `Accept` headers.
+- **Automatic OPML backups every 3 days** :
+  - Dated backups `Z-RSS-YYYY-MM-DD.opml` saved to `<app_data_dir>/backups/` every 72 hours, keeping the **10** newest copies.
+  - Last backup timestamp shown in **Settings → Storage & cleanup**.
+- **Automatic cleanup & memory optimization** :
+  - Default **14-day** retention for read articles (**unread**, **starred**, and **labeled** items are protected).
+  - Permanent purge of expired read articles (keeps identity stubs to avoid re-downloading), `wal_checkpoint(TRUNCATE)`, `PRAGMA optimize`, `PRAGMA shrink_memory`, and `VACUUM` when rows are purged.
+  - Bounded SQLite memory cache (`PRAGMA cache_size = -8000`, `PRAGMA temp_store = MEMORY`).
+
+## Keyboard shortcuts
+
+| Key | Action |
 |---|---|
-| `↑` / `↓` | Se déplacer dans les dossiers, les flux et les articles |
-| `←` / `→` | Ouvrir/refermer un dossier ou passer entre flux et articles |
-| `Début` / `Fin` | Premier / dernier élément |
-| `J` / `K` | Article suivant / précédent |
-| `Shift+J` / `Shift+K` | Étendre la sélection vers le bas / le haut |
-| `S` | Ajouter ou retirer des favoris |
-| `M` | Marquer comme lu / non lu |
-| `Shift+M` | Tout marquer comme lu |
-| `L` | Étiquettes |
-| `B` ou `Entrée` | Ouvrir dans le navigateur (en arrière-plan) |
-| `Suppr` | Supprimer les articles sélectionnés, ou le flux sélectionné si l'arbre a le focus |
-| `Ctrl+Z` | Annuler la dernière suppression, restauration ou action « tout marquer comme lu » |
-| `Ctrl+A` / `Échap` | Tout sélectionner / effacer la sélection |
-| `/` | Rechercher |
-| `F5` | Actualiser tous les flux |
-| `Ctrl+N` | Ajouter un flux |
-| `Ctrl+,` | Paramètres |
-| `Ctrl+Q` | Quitter |
+| `↑` / `↓` | Move through folders, feeds, and articles |
+| `←` / `→` | Open/close folder or move between feeds and articles |
+| `Home` / `End` | First / last item |
+| `J` / `K` | Next / previous article |
+| `Shift+J` / `Shift+K` | Extend selection down / up |
+| `S` | Star / unstar |
+| `M` | Mark read / unread |
+| `Shift+M` | Mark all read |
+| `L` | Labels |
+| `B` or `Enter` | Open in browser (in background) |
+| `Del` | Delete selected articles, or selected feed when tree has focus |
+| `Ctrl+Z` | Undo last delete, restore, or mark-all-read |
+| `Ctrl+A` / `Esc` | Select all / clear selection |
+| `/` | Search |
+| `F5` | Update all feeds |
+| `Ctrl+N` | Add feed |
+| `Ctrl+,` | Settings |
+| `Ctrl+Q` | Quit |
 
-## Téléchargement et utilisation
+## Download & usage
 
 ### Windows (portable)
-1. Téléchargez `Z-RSS.exe` depuis la page [Releases](https://github.com/x-R0b0T-x/Z-RSS/releases).
-2. Placez `Z-RSS.exe` dans le dossier de votre choix et lancez-le (sans installation).
-3. Votre fichier `Z-RSS.opml` est automatiquement créé/chargé et maintenu à jour dans ce même dossier.
+1. Download `Z-RSS.exe` from the [Releases](https://github.com/x-R0b0T-x/Z-RSS/releases) page.
+2. Put `Z-RSS.exe` in any folder and launch it (no installation).
+3. `Z-RSS.opml` is automatically loaded/created and kept updated in that same folder.
 
 ### Linux (portable — AppImage)
-1. Téléchargez `Z-RSS-1.0-linux-x86_64.AppImage` depuis la page [Releases](https://github.com/x-R0b0T-x/Z-RSS/releases).
-2. Rendez-le exécutable et lancez-le :
+1. Download `Z-RSS-1.1-linux-x86_64.AppImage` from the [Releases](https://github.com/x-R0b0T-x/Z-RSS/releases) page.
+2. Make it executable and run it:
    ```bash
-   chmod +x Z-RSS-1.0-linux-x86_64.AppImage
-   ./Z-RSS-1.0-linux-x86_64.AppImage
+   chmod +x Z-RSS-1.1-linux-x86_64.AppImage
+   ./Z-RSS-1.1-linux-x86_64.AppImage
    ```
-3. `Z-RSS.opml` est automatiquement créé/chargé et sauvegardé à côté du fichier `.AppImage`.
+3. `Z-RSS.opml` is automatically loaded/created and saved beside the `.AppImage`.
 
 ### Linux (Debian / Ubuntu / Linux Mint)
 ```bash
-sudo apt install ./Z-RSS-1.0-linux-x86_64.deb
+sudo apt install ./Z-RSS-1.1-linux-x86_64.deb
 ```
-*(Les sauvegardes automatiques OPML restent stockées dans `~/.local/share/com.zrss.app/backups/`.)*
+*(Automatic OPML backups are stored in `~/.local/share/com.zrss.app/backups/`.)*
 
-> **Zone de notification (tray)** : prise en charge nativement sur KDE, XFCE, Cinnamon, etc. ; sur GNOME, installez l'extension *AppIndicator*.
+> **System tray**: supported natively on KDE, XFCE, Cinnamon, etc.; on GNOME, install the *AppIndicator* extension.
 
-> **Import depuis QuiteRSS ou un autre lecteur** : utilisez le bouton **Importer** pour charger un fichier OPML ou une base QuiteRSS (`feeds.db`).
+> **French interface**: open **Settings → General → Language** and choose **Français**.
 
-## Compilation depuis les sources
+> **Importing from QuiteRSS or another reader**: click **Import** to load an OPML file or a QuiteRSS database (`feeds.db`).
+
+## Building from source
 
 ### Windows
-Prérequis : Rust, les outils de build MSVC et WebView2.
+Prerequisites: Rust, MSVC build tools, and WebView2.
 
 ```powershell
 cargo test --workspace
@@ -117,16 +124,16 @@ cd crates/app
 npx @tauri-apps/cli@2 build --bundles deb,appimage
 ```
 
-## Structure du projet
+## Project layout
 
 ```text
-crates/core/      base de données, import/export OPML, rétention, filtres
-crates/fetch/     téléchargement des flux, favicons, planification, ingestion
-crates/article/   extraction et nettoyage du contenu des articles
-crates/app/       application Tauri, interface ui/ et tests ui-test/
+crates/core/      database, OPML/QuiteRSS import & export, retention, filters
+crates/fetch/     feed fetching, favicons, scheduling, ingestion
+crates/article/   article extraction and HTML sanitization
+crates/app/       Tauri application, ui/ frontend, and ui-test/
 ```
 
-## Licence
+## License
 
-Apache-2.0. Voir [`LICENSE`](LICENSE) et [`NOTICE`](NOTICE).
-Basé sur [SnapRSS](https://github.com/masterrite/SnapRSS) de [@masterrite](https://github.com/masterrite).
+Apache-2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+Based on [SnapRSS](https://github.com/masterrite/SnapRSS) by [@masterrite](https://github.com/masterrite).

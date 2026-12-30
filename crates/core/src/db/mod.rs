@@ -13,9 +13,9 @@ const SCHEMA: &str = include_str!("schema.sql");
 pub enum DbError {
     #[error("sqlite: {0}")]
     Sqlite(#[from] rusqlite::Error),
-    #[error("la base de données a été créée par une version plus récente de Z-RSS (schéma v{found}, cette version gère v{supported})")]
+    #[error("database was created by a newer version of Z-RSS (schema v{found}, this build supports v{supported})")]
     TooNew { found: i64, supported: i64 },
-    #[error("{0} n'est pas une base de données QuiteRSS : {1}")]
+    #[error("{0} is not a QuiteRSS database: {1}")]
     NotQuiteRss(String, &'static str),
     #[error("{0}")]
     Import(String),
@@ -121,6 +121,28 @@ impl Db {
             )?;
             conn.execute(
                 "INSERT INTO settings(key, value) VALUES('repair.webtoon_extract', '1')
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [],
+            )?;
+        }
+        // Z-RSS v1.1 fixed Drupal cover image extraction and stripped sibling
+        // related-content blocks. Clear cached article HTML once so previously
+        // opened articles re-extract with the fixed pipeline.
+        let extract_v11_done = conn
+            .query_row(
+                "SELECT 1 FROM settings WHERE key = 'repair.article_extract_v11'",
+                [],
+                |_| Ok(()),
+            )
+            .is_ok();
+        if !extract_v11_done {
+            conn.execute(
+                "UPDATE news SET article_html = NULL, article_fetched = NULL
+                 WHERE article_html IS NOT NULL",
+                [],
+            )?;
+            conn.execute(
+                "INSERT INTO settings(key, value) VALUES('repair.article_extract_v11', '1')
                  ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 [],
             )?;

@@ -21,15 +21,15 @@ const ACCEPT_FEEDS: &str = "application/atom+xml, application/rss+xml, applicati
 
 #[derive(Debug, thiserror::Error)]
 pub enum FetchError {
-    #[error("réseau : {0}")]
+    #[error("network: {0}")]
     Network(String),
     #[error("http {status}{}", if *status == 401 {
-        ": ce flux nécessite un nom d'utilisateur et un mot de passe (Propriétés du flux → Connexion)"
+        ": this feed needs a user name and password (Feed properties -> Sign in)"
     } else { "" })]
     Status { status: u16 },
-    #[error("contenu trop volumineux : {0} octets")]
+    #[error("body too large: {0} bytes")]
     TooLarge(u64),
-    #[error("URL invalide : {0}")]
+    #[error("invalid URL: {0}")]
     BadUrl(String),
 }
 

@@ -227,7 +227,7 @@ fn rejects_files_that_are_not_opml() {
 
     let mut db = Db::open_in_memory().unwrap();
     let err = import_any(&mut db, &p).unwrap_err().to_string();
-    assert!(err.contains("ni une base de données QuiteRSS ni un fichier OPML"), "unhelpful error: {err}");
+    assert!(err.contains("neither a QuiteRSS database nor an OPML file"), "unhelpful error: {err}");
     assert_eq!(db.count("feeds").unwrap(), 0);
 }
 

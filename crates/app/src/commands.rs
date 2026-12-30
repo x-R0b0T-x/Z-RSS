@@ -181,10 +181,10 @@ static OPEN_BG_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 #[tauri::command]
 pub async fn open_url_background(app: tauri::AppHandle, url: String) -> Res<()> {
     let parsed = url::Url::parse(url.trim())
-        .map_err(|e| CommandError::Invalid(format!("adresse web invalide : {e}")))?;
+        .map_err(|e| CommandError::Invalid(format!("invalid web address: {e}")))?;
     if !matches!(parsed.scheme(), "http" | "https" | "mailto") {
         return Err(CommandError::Invalid(
-            "seuls les liens http, https et mailto sont autorisés".into(),
+            "only http, https and mailto links are allowed".into(),
         ));
     }
     let href = parsed.to_string();
@@ -228,7 +228,7 @@ pub async fn open_url_background(app: tauri::AppHandle, url: String) -> Res<()> 
                 LockSetForegroundWindow(LSFW_UNLOCK);
             }
             return Err(CommandError::Invalid(format!(
-                "impossible d'ouvrir le lien ({rc})"
+                "could not open link ({rc})"
             )));
         }
 
@@ -284,7 +284,7 @@ pub async fn open_url_background(app: tauri::AppHandle, url: String) -> Res<()> 
         use tauri_plugin_opener::OpenerExt;
         app.opener()
             .open_url(&href, None::<&str>)
-            .map_err(|e| CommandError::Invalid(format!("impossible d'ouvrir le lien : {e}")))?;
+            .map_err(|e| CommandError::Invalid(format!("could not open link: {e}")))?;
         let app_clone = app.clone();
         tauri::async_runtime::spawn(async move {
             for delay_ms in [150u64, 250] {
@@ -407,7 +407,7 @@ fn build_tree(db: &Db, parent: Option<i64>) -> Result<Vec<TreeNode>, DbError> {
             id: node.id,
             is_folder: node.kind == NodeKind::Folder,
             parent_id: node.parent_id,
-            title: node.text.clone().unwrap_or_else(|| "Sans titre".into()),
+            title: node.text.clone().unwrap_or_else(|| "Untitled".into()),
             broken: node.is_broken(),
             xml_url: node.xml_url.clone().filter(|u| !u.is_empty()),
             html_url: node.html_url.clone().filter(|u| !u.is_empty()),
@@ -640,7 +640,7 @@ fn parse_id(scope: &str) -> Res<i64> {
     scope
         .split_once(':')
         .and_then(|(_, id)| id.parse().ok())
-        .ok_or_else(|| CommandError::Invalid(format!("portée invalide {scope:?}")))
+        .ok_or_else(|| CommandError::Invalid(format!("invalid scope {scope:?}")))
 }
 
 /// Body for the reading pane.
@@ -1058,15 +1058,15 @@ pub struct FoundFeed {
 pub async fn discover_feed(state: State<'_, AppState>, address: String) -> Res<Vec<FoundFeed>> {
     let url = zrss_fetch::discover::normalise(&address);
     let parsed = url::Url::parse(&url)
-        .map_err(|e| CommandError::Invalid(format!("adresse web invalide : {e}")))?;
+        .map_err(|e| CommandError::Invalid(format!("invalid web address: {e}")))?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(CommandError::Invalid(
-            "seuls les flux http et https sont pris en charge".into(),
+            "only http and https feeds are supported".into(),
         ));
     }
     let found = zrss_fetch::discover::discover(&state.http, &state.fetch_cfg, &url)
         .await
-        .map_err(|e| CommandError::Invalid(format!("impossible d'ouvrir {url} : {e}")))?;
+        .map_err(|e| CommandError::Invalid(format!("could not open {url}: {e}")))?;
     let db = state.db.lock().await;
     let have: Vec<url::Url> = db
         .conn()
@@ -1091,10 +1091,10 @@ pub async fn discover_feed(state: State<'_, AppState>, address: String) -> Res<V
 #[tauri::command]
 pub async fn add_feed(state: State<'_, AppState>, url: String, parent_id: Option<i64>) -> Res<i64> {
     let parsed = url::Url::parse(url.trim())
-        .map_err(|e| CommandError::Invalid(format!("URL invalide : {e}")))?;
+        .map_err(|e| CommandError::Invalid(format!("invalid URL: {e}")))?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(CommandError::Invalid(
-            "seuls les flux http et https sont pris en charge".into(),
+            "only http and https feeds are supported".into(),
         ));
     }
 
@@ -1118,7 +1118,7 @@ pub async fn add_feed(state: State<'_, AppState>, url: String, parent_id: Option
     };
     if let Some(id) = existing {
         return Err(CommandError::Invalid(format!(
-            "déjà abonné à ce flux (flux {id})"
+            "already subscribed to this feed (feed {id})"
         )));
     }
 
@@ -1142,7 +1142,7 @@ pub async fn add_feed(state: State<'_, AppState>, url: String, parent_id: Option
         rusqlite::params![
             parent_id,
             next_row(&db, parent_id)?,
-            parsed.host_str().unwrap_or("Nouveau flux"),
+            parsed.host_str().unwrap_or("New feed"),
             parsed.as_str(),
             chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             mode.as_i64(),
@@ -1193,7 +1193,7 @@ pub async fn remove_feed(state: State<'_, AppState>, id: i64) -> Res<()> {
 pub async fn rename_node(state: State<'_, AppState>, id: i64, name: String) -> Res<()> {
     let name = name.trim();
     if name.is_empty() {
-        return Err(CommandError::Invalid("le nom ne peut pas être vide".into()));
+        return Err(CommandError::Invalid("name cannot be empty".into()));
     }
     let db = state.db.lock().await;
     db.conn().execute(
@@ -1291,7 +1291,7 @@ fn scope_filter(scope: &str) -> Res<(String, Option<i64>)> {
                 .into(),
             Some(parse_id(s)?),
         ),
-        other => return Err(CommandError::Invalid(format!("portée inconnue {other:?}"))),
+        other => return Err(CommandError::Invalid(format!("unknown scope {other:?}"))),
     })
 }
 
@@ -1331,8 +1331,9 @@ pub async fn update_all(app: tauri::AppHandle, state: State<'_, AppState>) -> Re
 
     let mut db = state.db.lock().await;
     let summary = zrss_fetch::apply_fetched(&mut db, fetched)?;
+    let fr = crate::is_french(&db);
     drop(db);
-    crate::alerts::announce(&app, &summary);
+    crate::alerts::announce(&app, &summary, fr);
     Ok(summary.into())
 }
 
@@ -1390,8 +1391,9 @@ pub async fn update_feed_now(
 
     let mut db = state.db.lock().await;
     let summary = zrss_fetch::apply_fetched(&mut db, fetched)?;
+    let fr = crate::is_french(&db);
     drop(db);
-    crate::alerts::announce(&app, &summary);
+    crate::alerts::announce(&app, &summary, fr);
     Ok(summary.into())
 }
 
@@ -1477,23 +1479,34 @@ pub async fn get_settings(state: State<'_, AppState>) -> Res<HashMap<String, Str
 }
 
 #[tauri::command]
-pub async fn set_settings(state: State<'_, AppState>, values: HashMap<String, String>) -> Res<()> {
-    let mut db = state.db.lock().await;
-    let tx = db.conn_mut().transaction()?;
-    for (k, v) in values {
-        // `window.*` belongs to the window, which writes it as it changes;
-        // the Settings sheet holds a copy from when it opened, and saving
-        // that copy put back a stale maximised state.
-        if k.starts_with('_') || k == "schema_version" || k.starts_with("window.") {
-            continue;
+pub async fn set_settings(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    values: HashMap<String, String>,
+) -> Res<()> {
+    let new_lang = values.get("ui.lang").cloned();
+    {
+        let mut db = state.db.lock().await;
+        let tx = db.conn_mut().transaction()?;
+        for (k, v) in values {
+            // `window.*` belongs to the window, which writes it as it changes;
+            // the Settings sheet holds a copy from when it opened, and saving
+            // that copy put back a stale maximised state.
+            if k.starts_with('_') || k == "schema_version" || k.starts_with("window.") {
+                continue;
+            }
+            tx.execute(
+                "INSERT INTO settings(key, value) VALUES(?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                rusqlite::params![k, v],
+            )?;
         }
-        tx.execute(
-            "INSERT INTO settings(key, value) VALUES(?1, ?2)
-             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            rusqlite::params![k, v],
-        )?;
+        tx.commit()?;
     }
-    tx.commit()?;
+    if let Some(lang) = new_lang {
+        crate::refresh_tray_menu(&app, lang == "fr");
+        crate::tray_badge::refresh(&app).await;
+    }
     Ok(())
 }
 
@@ -1546,7 +1559,7 @@ pub async fn backup_db(state: State<'_, AppState>, path: String) -> Res<i64> {
     let db = state.db.lock().await;
     db.conn()
         .backup(rusqlite::DatabaseName::Main, &path, None)
-        .map_err(|e| CommandError::Invalid(format!("échec de la sauvegarde : {e}")))?;
+        .map_err(|e| CommandError::Invalid(format!("backup failed: {e}")))?;
     Ok(std::fs::metadata(&path)
         .map(|m| m.len() as i64)
         .unwrap_or(0))
@@ -1600,7 +1613,7 @@ pub struct FeedSettings {
 pub async fn feed_settings(state: State<'_, AppState>, id: i64) -> Res<FeedSettings> {
     let db = state.db.lock().await;
     let s = db.conn().query_row(
-        "SELECT id, COALESCE(text, title, 'Sans titre'), xml_url, html_url,
+        "SELECT id, COALESCE(text, title, 'Untitled'), xml_url, html_url,
                     reading_mode, load_images, save_offline, show_notification,
                     disable_update, layout_direction,
                     update_interval_enable, update_interval, update_interval_type,
@@ -1656,7 +1669,7 @@ pub async fn feed_settings(state: State<'_, AppState>, id: i64) -> Res<FeedSetti
 pub async fn save_feed_settings(state: State<'_, AppState>, s: FeedSettings) -> Res<()> {
     let title = s.title.trim();
     if title.is_empty() {
-        return Err(CommandError::Invalid("le nom ne peut pas être vide".into()));
+        return Err(CommandError::Invalid("name cannot be empty".into()));
     }
     let db = state.db.lock().await;
     db.conn().execute(
@@ -1802,7 +1815,7 @@ fn clean_colour(c: Option<String>) -> Res<Option<String>> {
         None => Ok(None),
         Some(s) if s.trim().is_empty() => Ok(None),
         Some(s) if valid_colour(&s) => Ok(Some(s.trim().to_lowercase())),
-        Some(s) => Err(CommandError::Invalid(format!("{s:?} n'est pas une couleur valide"))),
+        Some(s) => Err(CommandError::Invalid(format!("{s:?} is not a valid color"))),
     }
 }
 
@@ -1810,7 +1823,7 @@ fn clean_colour(c: Option<String>) -> Res<Option<String>> {
 pub async fn save_label(state: State<'_, AppState>, draft: LabelDraft) -> Res<i64> {
     let name = draft.name.trim().to_string();
     if name.is_empty() {
-        return Err(CommandError::Invalid("une étiquette doit avoir un nom".into()));
+        return Err(CommandError::Invalid("a label must have a name".into()));
     }
     let bg = clean_colour(draft.color_bg)?;
     let fg = clean_colour(draft.color_text)?;
@@ -2035,21 +2048,21 @@ pub async fn save_filter(state: State<'_, AppState>, draft: FilterDraftIn) -> Re
 
     let name = draft.name.trim().to_string();
     if name.is_empty() {
-        return Err(CommandError::Invalid("un filtre doit avoir un nom".into()));
+        return Err(CommandError::Invalid("a filter must have a name".into()));
     }
 
     let mut conditions = Vec::new();
     for c in &draft.conditions {
         let field = Field::parse(&c.field)
-            .ok_or_else(|| CommandError::Invalid(format!("champ inconnu {:?}", c.field)))?;
+            .ok_or_else(|| CommandError::Invalid(format!("unknown field {:?}", c.field)))?;
         let op = Op::parse(field, &c.op).ok_or_else(|| {
-            CommandError::Invalid(format!("{:?} ne s'applique pas à {:?}", c.op, c.field))
+            CommandError::Invalid(format!("{:?} does not apply to {:?}", c.op, c.field))
         })?;
         // Reject a regex that will not compile at save time rather than
         // storing a rule that silently never fires.
         if op == Op::Regex {
             regex::Regex::new(&c.content)
-                .map_err(|e| CommandError::Invalid(format!("expression régulière invalide : {e}")))?;
+                .map_err(|e| CommandError::Invalid(format!("invalid regular expression: {e}")))?;
         }
         conditions.push((field, op, c.content.clone()));
     }
@@ -2058,17 +2071,17 @@ pub async fn save_filter(state: State<'_, AppState>, draft: FilterDraftIn) -> Re
     for a in &draft.actions {
         actions.push(
             Action::parse(&a.action, a.params.as_deref())
-                .ok_or_else(|| CommandError::Invalid(format!("action inconnue {:?}", a.action)))?,
+                .ok_or_else(|| CommandError::Invalid(format!("unknown action {:?}", a.action)))?,
         );
     }
     if actions.is_empty() {
         return Err(CommandError::Invalid(
-            "un filtre sans action ne ferait rien".into(),
+            "a filter with no actions would do nothing".into(),
         ));
     }
     if Match::from_i64(draft.mode) != Match::Every && conditions.is_empty() {
         return Err(CommandError::Invalid(
-            "ajoutez une condition ou configurez le filtre pour correspondre à tous les articles".into(),
+            "add a condition or set the filter to match every article".into(),
         ));
     }
 
@@ -2166,7 +2179,7 @@ pub async fn move_node(
                 db.conn()
                     .query_row("SELECT kind FROM feeds WHERE id = ?1", [t], |r| r.get(0))?;
             if kind != NodeKind::Folder.as_i64() {
-                return Err(CommandError::Invalid("seuls les dossiers peuvent contenir des flux".into()));
+                return Err(CommandError::Invalid("only folders can contain feeds".into()));
             }
             Some(t)
         }
@@ -2179,7 +2192,7 @@ pub async fn move_node(
     };
 
     if Some(id) == new_parent {
-        return Err(CommandError::Invalid("un dossier ne peut pas se contenir lui-même".into()));
+        return Err(CommandError::Invalid("a folder cannot contain itself".into()));
     }
     // Dropping a folder inside its own subtree would detach that whole subtree
     // from the root: it becomes a ring, and every query that walks down from
@@ -2187,7 +2200,7 @@ pub async fn move_node(
     if let Some(p) = new_parent {
         if is_descendant(&db, p, id)? {
             return Err(CommandError::Invalid(
-                "un dossier ne peut pas être déplacé à l'intérieur de lui-même".into(),
+                "a folder cannot be moved inside itself".into(),
             ));
         }
     }
@@ -2256,10 +2269,10 @@ pub async fn set_autostart(app: tauri::AppHandle, on: bool) -> Res<bool> {
     use tauri_plugin_autostart::ManagerExt;
     let mgr = app.autolaunch();
     let r = if on { mgr.enable() } else { mgr.disable() };
-    r.map_err(|e| CommandError::Invalid(format!("impossible de modifier le démarrage automatique : {e}")))?;
+    r.map_err(|e| CommandError::Invalid(format!("could not change autostart setting: {e}")))?;
     if on {
         quote_startup_entry(&app).map_err(|e| {
-            CommandError::Invalid(format!("impossible de modifier le démarrage automatique : {e}"))
+            CommandError::Invalid(format!("could not change autostart setting: {e}"))
         })?;
     }
     Ok(mgr.is_enabled().unwrap_or(on))

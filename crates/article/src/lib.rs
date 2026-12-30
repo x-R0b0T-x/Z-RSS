@@ -22,9 +22,9 @@ use dom_query::Document;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ArticleError {
-    #[error("aucun article trouvé sur la page")]
+    #[error("no article found on page")]
     NotFound,
-    #[error("extraction : {0}")]
+    #[error("extraction: {0}")]
     Extract(String),
 }
 
@@ -370,13 +370,139 @@ pub fn read_minutes(text: &str) -> u32 {
     (minutes.ceil() as u32).max(1)
 }
 
+/// Clean up CMS markup quirks that confuse Readability:
+///
+/// 1. Drupal marks fields whose *label* is hidden with `field-label-hidden`.
+///    Readability matches the substring `"hidden"` in its negative class list
+///    and discards the entire field, including album covers and hero images.
+/// 2. When a page already has a substantial `<article>`, sibling Drupal Views
+///    blocks (such as "more albums from this artist") sit next to `<article>`'s
+///    wrapper section and get merged in, leaving unrelated thumbnail images at
+///    the bottom of the extracted article.
+fn prepare_for_readability(html: &str) -> String {
+    let doc = Document::from(html);
+
+    for el in doc.select("[class]").iter() {
+        let Some(cls) = el.attr("class") else {
+            continue;
+        };
+        let mut changed = false;
+        let kept: Vec<&str> = cls
+            .split_whitespace()
+            .filter(|tok| {
+                let low = tok.to_ascii_lowercase();
+                if low == "label-hidden" || low.ends_with("-label-hidden") {
+                    changed = true;
+                    false
+                } else {
+                    true
+                }
+            })
+            .collect();
+        if changed {
+            if kept.is_empty() {
+                el.remove_attr("class");
+            } else {
+                el.set_attr("class", &kept.join(" "));
+            }
+        }
+    }
+
+    let has_main_article = doc
+        .select("article")
+        .iter()
+        .any(|a| a.text().trim().len() >= 100);
+    if has_main_article {
+        let related_sel = "section.block-views, div.block-views, section[id^=\"block-views-\"], \
+                           [class*=\"view-more-from\"], [id*=\"more-from\"]";
+        for el in doc.select(related_sel).iter() {
+            if el.select("article").exists() {
+                continue;
+            }
+            let inside_article = el.ancestors(None).nodes().iter().any(|n| n.has_name("article"));
+            if !inside_article {
+                el.remove();
+            }
+        }
+    }
+
+    doc.html().to_string()
+}
+
+/// Extract a fallback hero/cover image from Open Graph or Twitter card meta
+/// tags, used only when Readability produces an article with no images at all.
+fn extract_meta_image(html: &str, base: Option<&url::Url>) -> Option<(String, String)> {
+    let doc = Document::from(html);
+    let meta_content = |selectors: &[&str]| -> Option<String> {
+        for sel in selectors {
+            if let Some(v) = doc
+                .select(sel)
+                .iter()
+                .filter_map(|el| el.attr("content").map(|c| c.trim().to_string()))
+                .find(|c| !c.is_empty())
+            {
+                return Some(v);
+            }
+        }
+        None
+    };
+
+    let raw = meta_content(&[
+        r#"meta[property="og:image"]"#,
+        r#"meta[name="og:image"]"#,
+        r#"meta[name="twitter:image"]"#,
+        r#"meta[property="twitter:image"]"#,
+    ])?;
+
+    let resolved = match base {
+        Some(b) => b.join(&raw).ok()?,
+        None => url::Url::parse(&raw).ok()?,
+    };
+    if !matches!(resolved.scheme(), "http" | "https") {
+        return None;
+    }
+    let resolved_str = resolved.to_string();
+    if is_placeholder(&resolved_str) {
+        return None;
+    }
+    let file = resolved
+        .path()
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let generic = file.contains("favicon")
+        || file.contains("sprite")
+        || file.starts_with("logo")
+        || file.contains("-logo")
+        || file.contains("_logo")
+        || file.starts_with("avatar")
+        || file.starts_with("default-")
+        || file.starts_with("default_")
+        || file.starts_with("default.");
+    if generic {
+        return None;
+    }
+
+    let alt = meta_content(&[
+        r#"meta[property="og:image:alt"]"#,
+        r#"meta[name="og:image:alt"]"#,
+        r#"meta[name="twitter:image:alt"]"#,
+        r#"meta[property="twitter:image:alt"]"#,
+    ])
+    .unwrap_or_default();
+
+    Some((resolved_str, alt))
+}
+
 /// Full pipeline for a fetched page.
 pub fn extract(html: &str, url: &str) -> Result<Article, ArticleError> {
     let base = url::Url::parse(url).ok();
     if let Some(article) = base.as_ref().and_then(|u| webtoon_episode(html, u)) {
         return Ok(article);
     }
-    let prepared = resolve_lazy_images(html);
+    let meta_image = extract_meta_image(html, base.as_ref());
+    let prepared = prepare_for_readability(&resolve_lazy_images(html));
 
     let mut readability = dom_smoothie::Readability::new(prepared.as_str(), Some(url), None)
         .map_err(|e| ArticleError::Extract(e.to_string()))?;
@@ -390,7 +516,18 @@ pub fn extract(html: &str, url: &str) -> Result<Article, ArticleError> {
     }
 
     let cleaner = sanitiser(base.as_ref());
-    let html = cleaner.clean(&parsed.content).to_string();
+    let mut html = cleaner.clean(&parsed.content).to_string();
+
+    if !Document::from(html.as_str()).select("img[src]").exists() {
+        if let Some((src, alt)) = meta_image {
+            let lead = format!(
+                "<p><img src=\"{}\" alt=\"{}\"></p>",
+                html_attr_escape(&src),
+                html_attr_escape(&alt)
+            );
+            html = format!("{}{}", cleaner.clean(&lead), html);
+        }
+    }
 
     Ok(Article {
         read_minutes: read_minutes(&text),

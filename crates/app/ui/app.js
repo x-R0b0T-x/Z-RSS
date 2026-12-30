@@ -1,7 +1,7 @@
 if (!window.__TAURI__) {
   const boot = document.createElement("div");
   boot.textContent =
-    "Le pont Tauri est manquant. Définissez app.withGlobalTauri: true dans tauri.conf.json.";
+    "Tauri bridge is missing. Set app.withGlobalTauri: true in tauri.conf.json.";
   // Set from script: a style attribute here would be dropped by the CSP, and
   // this message has to be legible precisely when things are broken.
   boot.style.cssText = "padding:60px;font:14px system-ui;color:#B33A35";
@@ -18,19 +18,1059 @@ const dialog      = window.__TAURI__.dialog;
 const clipboard   = window.__TAURI__.clipboardManager;
 const { getCurrentWindow } = window.__TAURI__.window;
 
+// ------------------------------------------------------------------ i18n
+const I18N = {
+  en: {
+    errorPrefix: "Error: ",
+    selectedCount: (n) => `${n} selected`,
+    cancel: "Cancel",
+    save: "Save",
+    create: "Create",
+    close: "Close",
+    ok: "OK",
+    delete: "Delete",
+    restore: "Restore",
+    rename: "Rename",
+    add: "Add",
+    addAnyway: "Add anyway",
+    edit: "Edit",
+    reset: "Reset",
+    more: "More",
+    copied: "Copied",
+    copyFailed: (e) => `Could not copy: ${e}`,
+    // Time
+    today: "Today",
+    yesterday: "Yesterday",
+    thisWeek: "This week",
+    older: "Older",
+    noAuthor: "No author",
+    minRead: (n) => `${n} min read`,
+    // Tree & categories
+    noFeedsYet: "No feeds yet.",
+    categories: "Categories",
+    expandCategories: "Expand categories",
+    collapseCategories: "Collapse categories",
+    unread: "Unread",
+    allArticles: "All articles",
+    starred: "Starred",
+    trash: "Trash",
+    labelsUpper: "LABELS",
+    expand: "Expand",
+    collapse: "Collapse",
+    lastUpdateFailed: "Last update failed",
+    // Commands / toolbars
+    cmdAppMenu: "Menu",
+    cmdUpdate: "Update all",
+    cmdAddFeed: "Add feed",
+    cmdAddFolder: "Add folder",
+    cmdRefreshOne: "Update this feed",
+    cmdFeedProps: "Feed properties",
+    cmdRemoveFeed: "Delete feed",
+    cmdStar: "Star",
+    cmdUnstar: "Unstar",
+    cmdToggleRead: "Mark read/unread",
+    cmdLabels: "Labels",
+    cmdDelete: "Delete",
+    cmdMarkAllRead: "Mark all read",
+    markAllFeedsRead: "Mark all feeds as read",
+    cmdPrev: "Previous",
+    cmdNext: "Next",
+    cmdOpenExt: "Open in browser",
+    cmdImport: "Import",
+    cmdExport: "Export",
+    cmdSettings: "Settings",
+    tipImport: "Import an OPML file or QuiteRSS database",
+    tipExport: "Export to OPML",
+    shortUpdate: "Update",
+    shortProps: "Properties",
+    shortRead: "Read",
+    dragToResize: "Drag to resize",
+    searchArticles: "Search articles",
+    searchPlaceholder: "Search",
+    colTitle: "TITLE",
+    colDate: "DATE",
+    tbMain: "main",
+    tbFeeds: "feeds",
+    tbNews: "articles",
+    tbReading: "reading",
+    tbBarHeader: (name) => `${name.toUpperCase()} TOOLBAR`,
+    // Empty / loading
+    selectArticle: "Select an article.",
+    selectFeed: "Select a feed.",
+    noResults: "No results.",
+    nothingHere: "Nothing here.",
+    loading: "Loading…",
+    loadingMore: "Loading more…",
+    couldNotLoadArticle: "Could not load this article.",
+    summaryOnlyChip: "summary only",
+    fetchingFullArticle: "fetching full article…",
+    // Row labels
+    addStarAria: "Add to starred",
+    removeStarAria: "Remove from starred",
+    markAsRead: "Mark as read",
+    markAsUnread: "Mark as unread",
+    // Text sizes
+    textSizeToast: (p) => `Text size ${p}%`,
+    uiTextSizeToast: (p) => `Interface text ${p}%`,
+    // Status & updates
+    statusCounts: (u, total) => `${u} unread · ${total} article${total === 1 ? "" : "s"}`,
+    updating: "Updating…",
+    updatingProgress: (d, tot, title) => `Updating ${d}/${tot}${title ? " · " + title : ""}`,
+    nothingToUpdate: "Nothing to update right now",
+    updateSummary: (n, nm, f) => `${n} new · ${nm} unchanged${f ? ` · ${f} failed` : ""}`,
+    newBadge: (n) => `${n} new`,
+    // Feeds & folders
+    feedUrlPlaceholder: "Site or feed address, e.g. example.com",
+    lookingForFeed: "Looking for feed…",
+    couldNotCheckFeed: (url) => `Could not check ${url}. Add it anyway?`,
+    noFeedFound: "No feed found at that address",
+    alreadySubscribed: "Already subscribed to this feed",
+    siteHasMultipleFeeds: "This site offers multiple feeds",
+    subscribed: "subscribed",
+    feedNeedsSignIn: "This feed needs a user name and password",
+    addedFetching: "Added, fetching…",
+    addedFirstFetchFailed: "Added, but the first fetch failed",
+    addedArticles: (n) => `Added, ${n} article${n === 1 ? "" : "s"}`,
+    newFolder: "New folder",
+    folderName: "Folder name",
+    renameFolder: "Rename folder",
+    namePlaceholder: "Name",
+    selectFeedFirst: "Select a feed first",
+    updateFailed: "Update failed",
+    noChanges: "No changes",
+    confirmDeleteFolder: (name) => `Delete folder "${name}", all feeds inside it, and their articles?`,
+    confirmDeleteFeed: (name) => `Delete "${name}" and its articles?`,
+    // Bulk actions & undo
+    undoRestore: (n) => `restore ${n}`,
+    undoDelete: (n) => `delete ${n}`,
+    undoDeleteOne: "delete",
+    undoRestoreOne: "restore",
+    undoMarkRead: (n) => `mark ${n} read`,
+    restoredMany: (n) => `Restored ${n} articles`,
+    deletedMany: (n) => `Deleted ${n} articles`,
+    restoredOne: "Restored",
+    deletedOne: "Deleted",
+    noUnread: "No unread articles",
+    noUnreadHere: "No unread articles here",
+    markedReadAll: (n) => `Marked ${n} article${n === 1 ? "" : "s"} read across all feeds`,
+    markedRead: (n) => `Marked ${n} article${n === 1 ? "" : "s"} read`,
+    nothingToUndo: "Nothing to undo",
+    undone: (l) => `Undone: ${l}`,
+    // Import / Export / Backup
+    importTitle: "Import",
+    filterSubscriptions: "Subscriptions",
+    filterQuiteRss: "QuiteRSS database",
+    filterAllFiles: "All files",
+    couldNotOpenFilePicker: (e) => `Could not open file picker: ${e}`,
+    couldNotOpenSaveDialog: (e) => `Could not open save dialog: ${e}`,
+    importing: "Importing…",
+    importedSummary: (bits) => `Imported: ${bits.join(", ")}`,
+    nothingNewToImport: "Nothing new to import",
+    importFeeds: (n) => `${n} feed${n === 1 ? "" : "s"}`,
+    importFolders: (n) => `${n} folder${n === 1 ? "" : "s"}`,
+    importNews: (n) => `${n} article${n === 1 ? "" : "s"}`,
+    importDupes: (n) => `${n} already subscribed`,
+    exportTitle: "Export OPML",
+    exportedFeeds: (n) => `Exported ${n} feed${n === 1 ? "" : "s"}`,
+    backupTitle: "Back up",
+    filterSqlite: "SQLite database",
+    backedUp: (sz) => `Backed up (${sz})`,
+    cleanedToTrash: (n) => `Moved ${n} article${n === 1 ? "" : "s"} to trash`,
+    nothingToClean: "Nothing to clean",
+    trashAlreadyEmpty: "Trash is already empty",
+    confirmEmptyTrash: (n) => `Permanently delete ${n} article${n === 1 ? "" : "s"}?`,
+    purgedArticles: (n) => `Deleted ${n} article${n === 1 ? "" : "s"}`,
+    // Context menus
+    ctxEditLabel: "Edit label…",
+    ctxDeleteLabel: "Delete label…",
+    ctxManageLabels: "Manage labels…",
+    ctxEmptyTrash: "Empty trash…",
+    ctxUpdateFolder: "Update this folder",
+    ctxUpdateFeed: "Update this feed",
+    ctxMarkFolderRead: "Mark folder as read",
+    ctxMarkFeedRead: "Mark feed as read",
+    ctxReadFull: "Reading: full article",
+    ctxReadSummary: "Reading: summary only",
+    ctxFullArticleToast: "Full article",
+    ctxSummaryOnlyToast: "Summary only",
+    ctxCopyFeedUrl: "Copy feed address",
+    ctxFeedUrlCopied: "Feed address copied",
+    ctxOpenSite: "Open site in browser",
+    ctxNewFolderInside: "New folder inside",
+    ctxProperties: "Properties…",
+    ctxRename: "Rename…",
+    ctxDeleteFolderAndFeeds: "Delete folder and feeds",
+    ctxUnsubscribe: "Unsubscribe",
+    ctxAddStar: "Add star",
+    ctxRemoveStar: "Remove star",
+    ctxSelectAll: "Select all",
+    ctxClearSelection: "Clear selection",
+    ctxSelectedHeader: (n) => `${n} articles selected`,
+    ctxCopyLink: "Copy link",
+    ctxLinkCopied: "Link copied",
+    ctxCopyTitle: "Copy title",
+    ctxTitleCopied: "Title copied",
+    ctxMarkAboveRead: "Mark above as read",
+    ctxOpenLinkBrowser: "Open link in browser",
+    ctxCopyLinkUrl: "Copy link address",
+    ctxCopyImageUrl: "Copy image address",
+    ctxImageUrlCopied: "Image address copied",
+    ctxCopySelection: "Copy selection",
+    ctxOpenArticleBrowser: "Open article in browser",
+    ctxCopyArticleLink: "Copy article link",
+    ctxAddFeedEllipsis: "Add feed…",
+    ctxNewFolderEllipsis: "New folder…",
+    ctxSettingsEllipsis: "Settings…",
+    // App menu
+    menuAdd: "Add",
+    menuFeed: "Feed…",
+    menuFolder: "Folder…",
+    menuImport: "Import…",
+    menuExport: "Export OPML…",
+    menuBackup: "Create backup…",
+    menuView: "View",
+    menuUiTextSize: "Interface text size",
+    menuArticleTextSize: "Article text size",
+    menuBigger: "Larger",
+    menuSmaller: "Smaller",
+    menuSortBy: "Sort by",
+    sortDate: "Date",
+    sortTitle: "Title",
+    sortAuthor: "Author",
+    sortFeed: "Feed",
+    sortAsc: "Ascending",
+    sortDesc: "Descending",
+    menuToolbars: "Toolbars",
+    menuCustomize: "Customize…",
+    menuCategoriesPane: "Categories pane",
+    menuFeeds: "Feeds",
+    menuFeedProps: "Feed properties…",
+    menuArticles: "Articles",
+    menuMarkSelRead: "Mark selection read",
+    menuStarSel: "Star selection",
+    menuDeleteSel: "Delete selection",
+    menuUndo: "Undo",
+    menuTools: "Tools",
+    menuFilters: "Filters…",
+    menuLabels: "Labels…",
+    menuCleanNow: "Clean up now",
+    menuHelp: "Help",
+    menuShortcuts: "Keyboard shortcuts",
+    menuAbout: "About",
+    menuHideToTray: "Hide to tray",
+    menuQuit: "Quit",
+    // Settings
+    settingsTitle: "Settings",
+    navGeneral: "General",
+    navAppearance: "Appearance",
+    navToolbars: "Toolbars",
+    navReading: "Reading",
+    navLabels: "Labels",
+    navFilters: "Filters",
+    navCleanup: "Storage & cleanup",
+    navShortcuts: "Shortcuts",
+    navAbout: "About",
+    grpLanguage: "LANGUAGE",
+    interfaceLanguage: "Interface language",
+    grpUpdates: "UPDATES",
+    checkFeedsEvery: "Check feeds every",
+    minutes: "minutes",
+    updateOnStartup: "Update on startup",
+    grpStartup: "STARTUP",
+    launchAtLogin: "Launch Z-RSS at login",
+    startMinimized: "Start minimized",
+    closeToTray: "Closing the window hides it to the tray",
+    minimizeToTray: "Minimizing the window hides it to the tray",
+    showUnreadBadge: "Show unread count on tray icon",
+    grpSubscriptions: "SUBSCRIPTIONS",
+    importLabel: "Import an OPML file or QuiteRSS database",
+    importBtn: "Import…",
+    exportLabel: "Export to OPML",
+    exportBtn: "Export…",
+    grpDisplay: "DISPLAY",
+    grpInterface: "INTERFACE",
+    textSize: "Text size",
+    uiSizeNote: "Feeds, article list, toolbars, menus and dialogs. Saved on this computer.",
+    grpReadingPane: "READING PANE",
+    articleTextSize: "Article text size",
+    articleSizeNote: "Saved on this computer. Ctrl + wheel over an article also works.",
+    styleIcons: "Icons",
+    styleIconText: "Icons and text",
+    styleText: "Text only",
+    showThisToolbar: "Show this toolbar",
+    buttonsLabel: "Buttons",
+    separatorItem: "— separator —",
+    moveUp: "Move up",
+    moveDown: "Move down",
+    remove: "Remove",
+    menuMustStay: "Menu must remain reachable",
+    chooseButton: "Choose a button…",
+    toolbarNote: "Saved on this computer. Any button can be placed on any toolbar.",
+    noLabelsYet: "No labels yet.",
+    newLabelEllipsis: "New label…",
+    articleCount: (n) => `${n} article${n === 1 ? "" : "s"}`,
+    filtersOrderNote: "Applied to incoming articles in this order.",
+    filterModeEvery: "every article",
+    filterModeAll: "all conditions",
+    filterModeAny: "any condition",
+    invalidRegex: "invalid regular expression",
+    conditionCount: (n) => `${n} condition${n === 1 ? "" : "s"}`,
+    noFiltersYet: "No filters yet.",
+    newFilterEllipsis: "New filter…",
+    runOnExisting: "Run on existing…",
+    grpFeedsPane: "FEEDS PANE",
+    folderDblClick: "Double-clicking a folder",
+    folderDblRename: "Renames it",
+    folderDblToggle: "Opens or closes it",
+    defaultSummaryOnly: "Show summary only for new feeds",
+    markReadOnOpen: "Mark read when opened",
+    enterOpensBrowser: "Enter opens in browser",
+    feedOverrideNote: "Each feed can override these in its properties.",
+    grpRetention: "DEFAULT RETENTION RULES",
+    retentionNote: "Used by feeds without their own rules. Runs hourly with automatic permanent purge of read articles older than 14 days and SQLite memory optimization.",
+    deleteWhenRead: "Delete once read",
+    deleteOlderThan: "Delete older than",
+    neverPlaceholder: "never",
+    daysEmptyNever: "days — empty for never",
+    keepAtMost: "Keep at most",
+    allPlaceholder: "all",
+    perFeedEmptyAll: "per feed — empty for all",
+    grpNeverDelete: "NEVER DELETE",
+    neverDeleteUnread: "Unread articles",
+    neverDeleteStarred: "Starred articles",
+    neverDeleteLabeled: "Labeled articles",
+    grpDatabase: "DATABASE",
+    statFileSize: "File size",
+    statFeeds: "Feeds",
+    statArticles: "Articles",
+    statArticlesVal: (a, u, s) => `${a} (${u} unread, ${s} starred)`,
+    statInTrash: "In trash",
+    statCached: "Cached full articles",
+    statOldest: "Oldest article",
+    statLastBackup: "Last auto OPML backup (every 3 days)",
+    backupPending: "pending",
+    actCleanNow: "Clean up now",
+    actCleanBtn: "Clean up",
+    actClearCache: "Clear cached article text",
+    actClearCacheBtn: "Clear cache",
+    actEmptyTrash: "Empty trash",
+    permanentNote: "— permanent",
+    actEmptyBtn: "Empty",
+    actCompact: "Compact database",
+    compactSlowNote: "— slow on a large file",
+    actCompactBtn: "Compact",
+    actBackup: "Back up",
+    actBackupBtn: "Back up…",
+    grpFixedShortcuts: "FIXED",
+    scEnter: "Open in browser",
+    scEsc: "Clear selection",
+    scCtrlClick: "Add or remove item",
+    scShiftClick: "Select a range",
+    scArrowsUD: "Move through folders, feeds and articles",
+    scArrowsLR: "Open/close folder or move to articles",
+    scHint: "Click a shortcut, then press the new key. Backspace clears it, Escape cancels. Saved on this computer.",
+    resetAll: "Reset all",
+    noneKey: "none",
+    pressAKey: "Press a key…",
+    revertTo: (k) => `Revert to ${k}`,
+    reservedKey: (k) => `${k} is reserved for standard keyboard navigation`,
+    movedKeyFrom: (k, act) => `${k} moved from "${act}"`,
+    aboutVersion: (v) => `Version ${v}`,
+    aboutLicense: "Apache-2.0 license. Fork of SnapRSS.",
+    settingsSaved: "Settings saved",
+    autostartRefused: "The system refused to change the startup entry",
+    confirmSaveAndClean: "Save the new rules and clean up with them?",
+    saveAndClean: "Save and clean up",
+    cacheCleared: (n) => `${n} cached article${n === 1 ? "" : "s"} cleared`,
+    cacheAlreadyEmpty: "Cache is already empty",
+    compacting: "Compacting…",
+    reclaimedBytes: (b) => `Reclaimed ${b}`,
+    nothingToReclaim: "Nothing to reclaim",
+    // Labels dialog
+    labelDialogAria: "Label",
+    editLabelTitle: "Edit label",
+    newLabelTitle: "New label",
+    labelNamePlaceholder: "Label name",
+    confirmDeleteLabel: (n) => `Delete label "${n}"?`,
+    confirmDeleteLabelAnon: "Delete this label?",
+    // Filters dialog
+    filterDialogAria: "Filter",
+    editFilterTitle: "Edit filter",
+    newFilterTitle: "New filter",
+    filterNamePlaceholder: "Filter name",
+    grpConditions: "CONDITIONS",
+    matchAll: "All of these conditions",
+    matchAny: "Any of these conditions",
+    matchEvery: "Every article",
+    inScope: "in",
+    allFeedsScope: "all feeds",
+    customFeedsScope: (n) => (n ? `${n} feeds` : "no feeds") + " (as set)",
+    textPlaceholder: "text",
+    addCondition: "Add condition",
+    grpThen: "THEN",
+    noLabelsOpt: "no labels yet",
+    soundFilePlaceholder: "audio file",
+    chooseSoundFile: "Choose an audio file",
+    playSoundTip: "Play",
+    soundDialogTitle: "Sound to play",
+    filterSounds: "Sounds",
+    chooseSoundFirst: "Choose an audio file first",
+    addAction: "Add action",
+    filterNeedsLabel: "This filter adds a label, but no labels exist yet",
+    filterNeedsSound: "Choose the audio file to play",
+    confirmDeleteFilter: "Delete this filter?",
+    confirmRunFilters: "Run all enabled filters on existing articles?",
+    runBtn: "Run",
+    filtersMatched: (m, c, r, s, d) => `${m} of ${c} matched · ${r} read, ${s} starred, ${d} deleted`,
+    filtersNoMatch: (c) => `No matches in ${c}`,
+    // Filter vocabulary
+    op_contains: "contains",
+    op_not_contains: "does not contain",
+    op_is: "is",
+    op_is_not: "is not",
+    op_begins_with: "begins with",
+    op_ends_with: "ends with",
+    op_regex: "matches regex",
+    field_title: "Title",
+    field_description: "Content",
+    field_author: "Author",
+    field_category: "Category",
+    field_status: "Status",
+    field_link: "Link",
+    field_news: "Title or content",
+    act_mark_read: "Mark as read",
+    act_add_star: "Add star",
+    act_delete: "Delete",
+    act_add_label: "Add label",
+    act_play_sound: "Play sound",
+    act_notify: "Show notification",
+    status_new: "New",
+    status_read: "Read",
+    status_starred: "Starred",
+    unit_seconds: "seconds",
+    unit_minutes: "minutes",
+    unit_hours: "hours",
+    unit_days: "days",
+    // Feed properties
+    feedPropsTitle: "Feed properties",
+    grpFeed: "FEED",
+    fieldAddress: "Address",
+    fieldStatus: "Status",
+    statusOk: "OK",
+    updatedAt: (d) => `updated ${d}`,
+    grpSignIn: "SIGN IN",
+    signInNote: "For feeds requiring a user name and password. Shared across feeds on the same site.",
+    fieldUsername: "User name",
+    fieldPassword: "Password",
+    passwordSavedPlaceholder: "Saved; type to replace",
+    grpReading: "READING",
+    showFeedSummaryOnly: "Show only the feed summary",
+    loadImages: "Load images",
+    keepOffline: "Keep an offline copy",
+    rtlText: "Right-to-left text",
+    grpUpdatesFeed: "UPDATES",
+    neverUpdateFeed: "Never update this feed",
+    useCustomInterval: "Use custom interval",
+    removeDuplicates: "Remove duplicates",
+    grpRetentionFeed: "RETENTION",
+    retentionFeedNote: "Off means use the defaults from Settings.",
+    articlesUnit: "articles",
+    daysUnit: "days",
+    applyToAllFeeds: "Apply to all feeds",
+    savedToast: "Saved",
+    confirmApplyAll: "Apply these settings to all feeds?",
+    applyToAllBtn: "Apply to all",
+    appliedToOthers: (n) => `Applied to ${n} other feed${n === 1 ? "" : "s"}`,
+    // Shortcut groups & actions
+    kgReading: "READING",
+    kgSize: "SIZE",
+    kgMarking: "MARKING",
+    kgSelection: "SELECTION",
+    kgOther: "OTHER",
+    ka_next: "Next article",
+    ka_prev: "Previous article",
+    ka_extendNext: "Extend selection down",
+    ka_extendPrev: "Extend selection up",
+    ka_openBrowser: "Open in browser",
+    ka_star: "Star or unstar",
+    ka_toggleRead: "Mark read/unread",
+    ka_markAllRead: "Mark all read",
+    ka_labels: "Labels",
+    ka_delete: "Delete",
+    ka_selectAll: "Select all",
+    ka_undo: "Undo last delete",
+    ka_search: "Search",
+    ka_update: "Update all",
+    ka_addFeed: "Add feed",
+    ka_settings: "Settings",
+    ka_textBigger: "Larger article text",
+    ka_textSmaller: "Smaller article text",
+    ka_textReset: "Normal article text size",
+    ka_uiBigger: "Larger interface text",
+    ka_uiSmaller: "Smaller interface text",
+    ka_uiReset: "Normal interface text size",
+    ka_quit: "Quit",
+    delKeyName: "Del",
+    bytesUnits: ["B", "KB", "MB", "GB"],
+    removeLabelChip: "Clear labels",
+    noLabelsInMenu: "No labels yet",
+  },
+  fr: {
+    errorPrefix: "Erreur : ",
+    selectedCount: (n) => `${n} sélectionnés`,
+    cancel: "Annuler",
+    save: "Enregistrer",
+    create: "Créer",
+    close: "Fermer",
+    ok: "OK",
+    delete: "Supprimer",
+    restore: "Restaurer",
+    rename: "Renommer",
+    add: "Ajouter",
+    addAnyway: "Ajouter quand même",
+    edit: "Modifier",
+    reset: "Réinitialiser",
+    more: "Plus",
+    copied: "Copié",
+    copyFailed: (e) => `Impossible de copier : ${e}`,
+    // Time
+    today: "Aujourd'hui",
+    yesterday: "Hier",
+    thisWeek: "Cette semaine",
+    older: "Plus ancien",
+    noAuthor: "Sans auteur",
+    minRead: (n) => `${n} min de lecture`,
+    // Tree & categories
+    noFeedsYet: "Aucun flux pour l'instant.",
+    categories: "Catégories",
+    expandCategories: "Déplier les catégories",
+    collapseCategories: "Replier les catégories",
+    unread: "Non lus",
+    allArticles: "Tous les articles",
+    starred: "Favoris",
+    trash: "Corbeille",
+    labelsUpper: "ÉTIQUETTES",
+    expand: "Déplier",
+    collapse: "Replier",
+    lastUpdateFailed: "Échec de la dernière actualisation",
+    // Commands / toolbars
+    cmdAppMenu: "Menu",
+    cmdUpdate: "Tout actualiser",
+    cmdAddFeed: "Ajouter un flux",
+    cmdAddFolder: "Ajouter un dossier",
+    cmdRefreshOne: "Actualiser ce flux",
+    cmdFeedProps: "Propriétés du flux",
+    cmdRemoveFeed: "Supprimer le flux",
+    cmdStar: "Favori",
+    cmdUnstar: "Retirer des favoris",
+    cmdToggleRead: "Marquer lu/non lu",
+    cmdLabels: "Étiquettes",
+    cmdDelete: "Supprimer",
+    cmdMarkAllRead: "Tout marquer comme lu",
+    markAllFeedsRead: "Marquer tous les flux comme lus",
+    cmdPrev: "Précédent",
+    cmdNext: "Suivant",
+    cmdOpenExt: "Ouvrir dans le navigateur",
+    cmdImport: "Importer",
+    cmdExport: "Exporter",
+    cmdSettings: "Paramètres",
+    tipImport: "Importer un fichier OPML ou une base QuiteRSS",
+    tipExport: "Exporter en OPML",
+    shortUpdate: "Actualiser",
+    shortProps: "Propriétés",
+    shortRead: "Lu",
+    dragToResize: "Glisser pour redimensionner",
+    searchArticles: "Rechercher des articles",
+    searchPlaceholder: "Rechercher",
+    colTitle: "TITRE",
+    colDate: "DATE",
+    tbMain: "principale",
+    tbFeeds: "flux",
+    tbNews: "articles",
+    tbReading: "lecture",
+    tbBarHeader: (name) => `BARRE ${name.toUpperCase()}`,
+    // Empty / loading
+    selectArticle: "Sélectionnez un article.",
+    selectFeed: "Sélectionnez un flux.",
+    noResults: "Aucun résultat.",
+    nothingHere: "Rien ici.",
+    loading: "Chargement…",
+    loadingMore: "Chargement de la suite…",
+    couldNotLoadArticle: "Impossible de charger cet article.",
+    summaryOnlyChip: "résumé uniquement",
+    fetchingFullArticle: "récupération de l'article complet…",
+    // Row labels
+    addStarAria: "Ajouter aux favoris",
+    removeStarAria: "Retirer des favoris",
+    markAsRead: "Marquer comme lu",
+    markAsUnread: "Marquer comme non lu",
+    // Text sizes
+    textSizeToast: (p) => `Taille du texte ${p} %`,
+    uiTextSizeToast: (p) => `Texte de l'interface ${p} %`,
+    // Status & updates
+    statusCounts: (u, total) => `${u} non lu${u > 1 ? "s" : ""} · ${total} article${total > 1 ? "s" : ""}`,
+    updating: "Actualisation…",
+    updatingProgress: (d, tot, title) => `Actualisation ${d}/${tot}${title ? " · " + title : ""}`,
+    nothingToUpdate: "Rien à actualiser pour le moment",
+    updateSummary: (n, nm, f) => `${n} nouveau${n > 1 ? "x" : ""} · ${nm} inchangé${nm > 1 ? "s" : ""}${f ? ` · ${f} échec${f > 1 ? "s" : ""}` : ""}`,
+    newBadge: (n) => `${n} nouveau${n > 1 ? "x" : ""}`,
+    // Feeds & folders
+    feedUrlPlaceholder: "Adresse du site ou du flux, ex. example.com",
+    lookingForFeed: "Recherche du flux…",
+    couldNotCheckFeed: (url) => `Impossible de vérifier ${url}. L'ajouter quand même ?`,
+    noFeedFound: "Aucun flux trouvé à cette adresse",
+    alreadySubscribed: "Vous êtes déjà abonné à ce flux",
+    siteHasMultipleFeeds: "Ce site propose plusieurs flux",
+    subscribed: "abonné",
+    feedNeedsSignIn: "Ce flux nécessite un nom d'utilisateur et un mot de passe",
+    addedFetching: "Ajouté, récupération…",
+    addedFirstFetchFailed: "Ajouté, mais la première récupération a échoué",
+    addedArticles: (n) => `Ajouté, ${n} article${n > 1 ? "s" : ""}`,
+    newFolder: "Nouveau dossier",
+    folderName: "Nom du dossier",
+    renameFolder: "Renommer le dossier",
+    namePlaceholder: "Nom",
+    selectFeedFirst: "Sélectionnez d'abord un flux",
+    updateFailed: "Échec de l'actualisation",
+    noChanges: "Aucun changement",
+    confirmDeleteFolder: (name) => `Supprimer le dossier « ${name} », tous les flux qu'il contient et leurs articles ?`,
+    confirmDeleteFeed: (name) => `Supprimer « ${name} » et ses articles ?`,
+    // Bulk actions & undo
+    undoRestore: (n) => `restaurer ${n}`,
+    undoDelete: (n) => `supprimer ${n}`,
+    undoDeleteOne: "supprimer",
+    undoRestoreOne: "restaurer",
+    undoMarkRead: (n) => `marquer ${n} lu${n > 1 ? "s" : ""}`,
+    restoredMany: (n) => `Restaurés : ${n} articles`,
+    deletedMany: (n) => `Supprimés : ${n} articles`,
+    restoredOne: "Restauré",
+    deletedOne: "Supprimé",
+    noUnread: "Aucun article non lu",
+    noUnreadHere: "Aucun article non lu ici",
+    markedReadAll: (n) => `${n} article${n > 1 ? "s" : ""} marqué${n > 1 ? "s" : ""} comme lu${n > 1 ? "s" : ""} dans tous les flux`,
+    markedRead: (n) => `${n} article${n > 1 ? "s" : ""} marqué${n > 1 ? "s" : ""} comme lu${n > 1 ? "s" : ""}`,
+    nothingToUndo: "Rien à annuler",
+    undone: (l) => `Annulé : ${l}`,
+    // Import / Export / Backup
+    importTitle: "Importer",
+    filterSubscriptions: "Abonnements",
+    filterQuiteRss: "Base de données QuiteRSS",
+    filterAllFiles: "Tous les fichiers",
+    couldNotOpenFilePicker: (e) => `Impossible d'ouvrir le sélecteur de fichiers : ${e}`,
+    couldNotOpenSaveDialog: (e) => `Impossible d'ouvrir la boîte d'enregistrement : ${e}`,
+    importing: "Importation…",
+    importedSummary: (bits) => `Importé : ${bits.join(", ")}`,
+    nothingNewToImport: "Rien de nouveau à importer",
+    importFeeds: (n) => `${n} flux`,
+    importFolders: (n) => `${n} dossier${n === 1 ? "" : "s"}`,
+    importNews: (n) => `${n} article${n === 1 ? "" : "s"}`,
+    importDupes: (n) => `${n} déjà abonné${n === 1 ? "" : "s"}`,
+    exportTitle: "Exporter en OPML",
+    exportedFeeds: (n) => `${n} flux exporté${n === 1 ? "" : "s"}`,
+    backupTitle: "Sauvegarder",
+    filterSqlite: "Base de données SQLite",
+    backedUp: (sz) => `Sauvegardé (${sz})`,
+    cleanedToTrash: (n) => `${n} article${n === 1 ? "" : "s"} déplacé${n === 1 ? "" : "s"} dans la corbeille`,
+    nothingToClean: "Rien à nettoyer",
+    trashAlreadyEmpty: "La corbeille est déjà vide",
+    confirmEmptyTrash: (n) => `Supprimer définitivement ${n} article${n === 1 ? "" : "s"} ?`,
+    purgedArticles: (n) => `${n} article${n === 1 ? "" : "s"} supprimé${n === 1 ? "" : "s"}`,
+    // Context menus
+    ctxEditLabel: "Modifier l'étiquette…",
+    ctxDeleteLabel: "Supprimer l'étiquette…",
+    ctxManageLabels: "Gérer les étiquettes…",
+    ctxEmptyTrash: "Vider la corbeille…",
+    ctxUpdateFolder: "Actualiser ce dossier",
+    ctxUpdateFeed: "Actualiser ce flux",
+    ctxMarkFolderRead: "Marquer le dossier comme lu",
+    ctxMarkFeedRead: "Marquer le flux comme lu",
+    ctxReadFull: "Lecture : article complet",
+    ctxReadSummary: "Lecture : résumé uniquement",
+    ctxFullArticleToast: "Article complet",
+    ctxSummaryOnlyToast: "Résumé uniquement",
+    ctxCopyFeedUrl: "Copier l'adresse du flux",
+    ctxFeedUrlCopied: "Adresse du flux copiée",
+    ctxOpenSite: "Ouvrir le site dans le navigateur",
+    ctxNewFolderInside: "Nouveau dossier à l'intérieur",
+    ctxProperties: "Propriétés…",
+    ctxRename: "Renommer…",
+    ctxDeleteFolderAndFeeds: "Supprimer le dossier et ses flux",
+    ctxUnsubscribe: "Se désabonner",
+    ctxAddStar: "Ajouter aux favoris",
+    ctxRemoveStar: "Retirer des favoris",
+    ctxSelectAll: "Tout sélectionner",
+    ctxClearSelection: "Effacer la sélection",
+    ctxSelectedHeader: (n) => `${n} articles sélectionnés`,
+    ctxCopyLink: "Copier le lien",
+    ctxLinkCopied: "Lien copié",
+    ctxCopyTitle: "Copier le titre",
+    ctxTitleCopied: "Titre copié",
+    ctxMarkAboveRead: "Marquer au-dessus comme lu",
+    ctxOpenLinkBrowser: "Ouvrir le lien dans le navigateur",
+    ctxCopyLinkUrl: "Copier l'adresse du lien",
+    ctxCopyImageUrl: "Copier l'adresse de l'image",
+    ctxImageUrlCopied: "Adresse de l'image copiée",
+    ctxCopySelection: "Copier la sélection",
+    ctxOpenArticleBrowser: "Ouvrir l'article dans le navigateur",
+    ctxCopyArticleLink: "Copier le lien de l'article",
+    ctxAddFeedEllipsis: "Ajouter un flux…",
+    ctxNewFolderEllipsis: "Nouveau dossier…",
+    ctxSettingsEllipsis: "Paramètres…",
+    // App menu
+    menuAdd: "Ajouter",
+    menuFeed: "Flux…",
+    menuFolder: "Dossier…",
+    menuImport: "Importer…",
+    menuExport: "Exporter OPML…",
+    menuBackup: "Créer une sauvegarde…",
+    menuView: "Affichage",
+    menuUiTextSize: "Taille du texte de l'interface",
+    menuArticleTextSize: "Taille du texte des articles",
+    menuBigger: "Plus grand",
+    menuSmaller: "Plus petit",
+    menuSortBy: "Trier par",
+    sortDate: "Date",
+    sortTitle: "Titre",
+    sortAuthor: "Auteur",
+    sortFeed: "Flux",
+    sortAsc: "Croissant",
+    sortDesc: "Décroissant",
+    menuToolbars: "Barres d'outils",
+    menuCustomize: "Personnaliser…",
+    menuCategoriesPane: "Panneau des catégories",
+    menuFeeds: "Flux",
+    menuFeedProps: "Propriétés du flux…",
+    menuArticles: "Articles",
+    menuMarkSelRead: "Marquer la sélection comme lue",
+    menuStarSel: "Mettre la sélection en favoris",
+    menuDeleteSel: "Supprimer la sélection",
+    menuUndo: "Annuler",
+    menuTools: "Outils",
+    menuFilters: "Filtres…",
+    menuLabels: "Étiquettes…",
+    menuCleanNow: "Nettoyer maintenant",
+    menuHelp: "Aide",
+    menuShortcuts: "Raccourcis clavier",
+    menuAbout: "À propos",
+    menuHideToTray: "Masquer dans la zone de notification",
+    menuQuit: "Quitter",
+    // Settings
+    settingsTitle: "Paramètres",
+    navGeneral: "Général",
+    navAppearance: "Apparence",
+    navToolbars: "Barres d'outils",
+    navReading: "Lecture",
+    navLabels: "Étiquettes",
+    navFilters: "Filtres",
+    navCleanup: "Stockage et nettoyage",
+    navShortcuts: "Raccourcis",
+    navAbout: "À propos",
+    grpLanguage: "LANGUE",
+    interfaceLanguage: "Langue de l'interface",
+    grpUpdates: "ACTUALISATION",
+    checkFeedsEvery: "Vérifier les flux toutes les",
+    minutes: "minutes",
+    updateOnStartup: "Actualiser au démarrage",
+    grpStartup: "DÉMARRAGE",
+    launchAtLogin: "Lancer Z-RSS à l'ouverture de session",
+    startMinimized: "Démarrer réduit",
+    closeToTray: "Fermer la fenêtre la masque dans la zone de notification",
+    minimizeToTray: "Réduire la fenêtre la masque dans la zone de notification",
+    showUnreadBadge: "Afficher le nombre de non lus sur l'icône de notification",
+    grpSubscriptions: "ABONNEMENTS",
+    importLabel: "Importer un fichier OPML ou une base QuiteRSS",
+    importBtn: "Importer…",
+    exportLabel: "Exporter en OPML",
+    exportBtn: "Exporter…",
+    grpDisplay: "AFFICHAGE",
+    grpInterface: "INTERFACE",
+    textSize: "Taille du texte",
+    uiSizeNote: "Flux, liste des articles, barres d'outils, menus et boîtes de dialogue. Enregistré sur cet ordinateur.",
+    grpReadingPane: "VOLET DE LECTURE",
+    articleTextSize: "Taille du texte des articles",
+    articleSizeNote: "Enregistré sur cet ordinateur. Ctrl + molette au-dessus d'un article fonctionne aussi.",
+    styleIcons: "Icônes",
+    styleIconText: "Icônes et texte",
+    styleText: "Texte uniquement",
+    showThisToolbar: "Afficher cette barre d'outils",
+    buttonsLabel: "Boutons",
+    separatorItem: "— séparateur —",
+    moveUp: "Monter",
+    moveDown: "Descendre",
+    remove: "Retirer",
+    menuMustStay: "Le menu doit rester accessible",
+    chooseButton: "Choisir un bouton…",
+    toolbarNote: "Enregistré sur cet ordinateur. Chaque bouton peut être placé sur n'importe quelle barre.",
+    noLabelsYet: "Aucune étiquette pour l'instant.",
+    newLabelEllipsis: "Nouvelle étiquette…",
+    articleCount: (n) => `${n} article${n === 1 ? "" : "s"}`,
+    filtersOrderNote: "Appliqués aux nouveaux articles dans cet ordre.",
+    filterModeEvery: "chaque article",
+    filterModeAll: "toutes les conditions",
+    filterModeAny: "n'importe quelle condition",
+    invalidRegex: "expression régulière invalide",
+    conditionCount: (n) => `${n} condition${n === 1 ? "" : "s"}`,
+    noFiltersYet: "Aucun filtre pour l'instant.",
+    newFilterEllipsis: "Nouveau filtre…",
+    runOnExisting: "Exécuter sur l'existant…",
+    grpFeedsPane: "PANNEAU DES FLUX",
+    folderDblClick: "Un double-clic sur un dossier",
+    folderDblRename: "Le renomme",
+    folderDblToggle: "L'ouvre ou le ferme",
+    defaultSummaryOnly: "Afficher uniquement le résumé pour les nouveaux flux",
+    markReadOnOpen: "Marquer comme lu à l'ouverture",
+    enterOpensBrowser: "Entrée ouvre dans le navigateur",
+    feedOverrideNote: "Chaque flux peut remplacer ces réglages dans ses propriétés.",
+    grpRetention: "RÈGLES DE RÉTENTION PAR DÉFAUT",
+    retentionNote: "Utilisées par les flux sans règles propres. Exécutées toutes les heures avec effacement définitif des articles lus au-delà de 14 jours et optimisation mémoire/SQLite automatique.",
+    deleteWhenRead: "Supprimer une fois lu",
+    deleteOlderThan: "Supprimer au-delà de",
+    neverPlaceholder: "jamais",
+    daysEmptyNever: "jours — vide pour jamais",
+    keepAtMost: "Conserver au maximum",
+    allPlaceholder: "tous",
+    perFeedEmptyAll: "par flux — vide pour tous",
+    grpNeverDelete: "NE JAMAIS SUPPRIMER",
+    neverDeleteUnread: "Articles non lus",
+    neverDeleteStarred: "Articles favoris",
+    neverDeleteLabeled: "Articles étiquetés",
+    grpDatabase: "BASE DE DONNÉES",
+    statFileSize: "Taille du fichier",
+    statFeeds: "Flux",
+    statArticles: "Articles",
+    statArticlesVal: (a, u, s) => `${a} (${u} non lus, ${s} favoris)`,
+    statInTrash: "Dans la corbeille",
+    statCached: "Articles mis en cache",
+    statOldest: "Article le plus ancien",
+    statLastBackup: "Dernière sauvegarde OPML auto (tous les 3 jours)",
+    backupPending: "en attente",
+    actCleanNow: "Nettoyer maintenant",
+    actCleanBtn: "Nettoyer",
+    actClearCache: "Supprimer le texte mis en cache",
+    actClearCacheBtn: "Vider le cache",
+    actEmptyTrash: "Vider la corbeille",
+    permanentNote: "— définitif",
+    actEmptyBtn: "Vider",
+    actCompact: "Compacter la base",
+    compactSlowNote: "— lent sur un gros fichier",
+    actCompactBtn: "Compacter",
+    actBackup: "Sauvegarder",
+    actBackupBtn: "Sauvegarder…",
+    grpFixedShortcuts: "FIXES",
+    scEnter: "Ouvrir dans le navigateur",
+    scEsc: "Effacer la sélection",
+    scCtrlClick: "Ajouter ou retirer un élément",
+    scShiftClick: "Sélectionner une plage",
+    scArrowsUD: "Se déplacer dans les dossiers, flux et articles",
+    scArrowsLR: "Ouvrir/fermer un dossier ou passer aux articles",
+    scHint: "Cliquez sur un raccourci, puis appuyez sur la nouvelle touche. Retour arrière le supprime, Échap annule. Enregistré sur cet ordinateur.",
+    resetAll: "Tout réinitialiser",
+    noneKey: "aucun",
+    pressAKey: "Appuyez sur une touche…",
+    revertTo: (k) => `Revenir à ${k}`,
+    reservedKey: (k) => `${k} est réservé au fonctionnement habituel du clavier`,
+    movedKeyFrom: (k, act) => `${k} déplacé depuis « ${act} »`,
+    aboutVersion: (v) => `Version ${v}`,
+    aboutLicense: "Licence Apache-2.0. Fork de SnapRSS.",
+    settingsSaved: "Paramètres enregistrés",
+    autostartRefused: "Le système a refusé de modifier l'entrée de démarrage",
+    confirmSaveAndClean: "Enregistrer les nouvelles règles et nettoyer avec ?",
+    saveAndClean: "Enregistrer et nettoyer",
+    cacheCleared: (n) => `${n} article${n === 1 ? "" : "s"} supprimé${n === 1 ? "" : "s"} du cache`,
+    cacheAlreadyEmpty: "Cache déjà vide",
+    compacting: "Compactage…",
+    reclaimedBytes: (b) => `${b} récupérés`,
+    nothingToReclaim: "Rien à récupérer",
+    // Labels dialog
+    labelDialogAria: "Étiquette",
+    editLabelTitle: "Modifier l'étiquette",
+    newLabelTitle: "Nouvelle étiquette",
+    labelNamePlaceholder: "Nom de l'étiquette",
+    confirmDeleteLabel: (n) => `Supprimer l'étiquette « ${n} » ?`,
+    confirmDeleteLabelAnon: "Supprimer cette étiquette ?",
+    // Filters dialog
+    filterDialogAria: "Filtre",
+    editFilterTitle: "Modifier le filtre",
+    newFilterTitle: "Nouveau filtre",
+    filterNamePlaceholder: "Nom du filtre",
+    grpConditions: "CONDITIONS",
+    matchAll: "Toutes ces conditions",
+    matchAny: "Au moins une de ces conditions",
+    matchEvery: "Tous les articles",
+    inScope: "dans",
+    allFeedsScope: "tous les flux",
+    customFeedsScope: (n) => (n ? `${n} flux` : "aucun flux") + " (tel que défini)",
+    textPlaceholder: "texte",
+    addCondition: "Ajouter une condition",
+    grpThen: "ALORS",
+    noLabelsOpt: "aucune étiquette pour l'instant",
+    soundFilePlaceholder: "fichier audio",
+    chooseSoundFile: "Choisir un fichier audio",
+    playSoundTip: "Écouter",
+    soundDialogTitle: "Son à jouer",
+    filterSounds: "Sons",
+    chooseSoundFirst: "Choisissez d'abord un fichier audio",
+    addAction: "Ajouter une action",
+    filterNeedsLabel: "Ce filtre ajoute une étiquette, mais aucune étiquette n'existe encore",
+    filterNeedsSound: "Choisissez le fichier audio à jouer",
+    confirmDeleteFilter: "Supprimer ce filtre ?",
+    confirmRunFilters: "Exécuter tous les filtres actifs sur les articles existants ?",
+    runBtn: "Exécuter",
+    filtersMatched: (m, c, r, s, d) => `${m} sur ${c} correspond${m > 1 ? "ent" : ""} · ${r} lu${r > 1 ? "s" : ""}, ${s} favori${s > 1 ? "s" : ""}, ${d} supprimé${d > 1 ? "s" : ""}`,
+    filtersNoMatch: (c) => `Aucune correspondance sur ${c}`,
+    // Filter vocabulary
+    op_contains: "contient",
+    op_not_contains: "ne contient pas",
+    op_is: "est",
+    op_is_not: "n'est pas",
+    op_begins_with: "commence par",
+    op_ends_with: "se termine par",
+    op_regex: "correspond à la regex",
+    field_title: "Titre",
+    field_description: "Contenu",
+    field_author: "Auteur",
+    field_category: "Catégorie",
+    field_status: "Statut",
+    field_link: "Lien",
+    field_news: "Titre ou contenu",
+    act_mark_read: "Marquer comme lu",
+    act_add_star: "Ajouter aux favoris",
+    act_delete: "Supprimer",
+    act_add_label: "Ajouter une étiquette",
+    act_play_sound: "Jouer un son",
+    act_notify: "Afficher une notification",
+    status_new: "Nouveau",
+    status_read: "Lu",
+    status_starred: "Favori",
+    unit_seconds: "secondes",
+    unit_minutes: "minutes",
+    unit_hours: "heures",
+    unit_days: "jours",
+    // Feed properties
+    feedPropsTitle: "Propriétés du flux",
+    grpFeed: "FLUX",
+    fieldAddress: "Adresse",
+    fieldStatus: "Statut",
+    statusOk: "Fonctionnel",
+    updatedAt: (d) => `actualisé le ${d}`,
+    grpSignIn: "CONNEXION",
+    signInNote: "Pour les flux nécessitant un nom d'utilisateur et un mot de passe. Partagé par tous les flux d'un même site.",
+    fieldUsername: "Nom d'utilisateur",
+    fieldPassword: "Mot de passe",
+    passwordSavedPlaceholder: "Enregistré ; saisir pour modifier",
+    grpReading: "LECTURE",
+    showFeedSummaryOnly: "Afficher uniquement le résumé du flux",
+    loadImages: "Charger les images",
+    keepOffline: "Conserver une copie hors ligne",
+    rtlText: "Texte de droite à gauche",
+    grpUpdatesFeed: "ACTUALISATION",
+    neverUpdateFeed: "Ne jamais actualiser ce flux",
+    useCustomInterval: "Utiliser un intervalle personnalisé",
+    removeDuplicates: "Supprimer les doublons",
+    grpRetentionFeed: "RÉTENTION",
+    retentionFeedNote: "Désactivé signifie utiliser les valeurs par défaut des paramètres.",
+    articlesUnit: "articles",
+    daysUnit: "jours",
+    applyToAllFeeds: "Appliquer à tous les flux",
+    savedToast: "Enregistré",
+    confirmApplyAll: "Appliquer ces paramètres à tous les flux ?",
+    applyToAllBtn: "Appliquer à tous",
+    appliedToOthers: (n) => `Appliqué à ${n} autre${n === 1 ? "" : "s"} flux`,
+    // Shortcut groups & actions
+    kgReading: "LECTURE",
+    kgSize: "TAILLE",
+    kgMarking: "MARQUAGE",
+    kgSelection: "SÉLECTION",
+    kgOther: "AUTRES",
+    ka_next: "Article suivant",
+    ka_prev: "Article précédent",
+    ka_extendNext: "Étendre la sélection vers le bas",
+    ka_extendPrev: "Étendre la sélection vers le haut",
+    ka_openBrowser: "Ouvrir dans le navigateur",
+    ka_star: "Ajouter ou retirer des favoris",
+    ka_toggleRead: "Marquer comme lu/non lu",
+    ka_markAllRead: "Tout marquer comme lu",
+    ka_labels: "Étiquettes",
+    ka_delete: "Supprimer",
+    ka_selectAll: "Tout sélectionner",
+    ka_undo: "Annuler la dernière suppression",
+    ka_search: "Rechercher",
+    ka_update: "Tout actualiser",
+    ka_addFeed: "Ajouter un flux",
+    ka_settings: "Paramètres",
+    ka_textBigger: "Agrandir le texte des articles",
+    ka_textSmaller: "Réduire le texte des articles",
+    ka_textReset: "Taille normale du texte des articles",
+    ka_uiBigger: "Agrandir le texte de l'interface",
+    ka_uiSmaller: "Réduire le texte de l'interface",
+    ka_uiReset: "Taille normale du texte de l'interface",
+    ka_quit: "Quitter",
+    delKeyName: "Suppr",
+    bytesUnits: ["o", "Ko", "Mo", "Go"],
+    removeLabelChip: "Retirer les étiquettes",
+    noLabelsInMenu: "Aucune étiquette pour l'instant",
+  },
+};
+
+let currentLang = (() => {
+  try { return localStorage.getItem("ui.lang") === "fr" ? "fr" : "en"; } catch { return "en"; }
+})();
+function t(key, ...args) {
+  const val = I18N[currentLang]?.[key] ?? I18N.en[key] ?? key;
+  return typeof val === "function" ? val(...args) : val;
+}
+function loc() { return currentLang === "fr" ? "fr-FR" : "en-US"; }
+
+function applyLanguage(lang) {
+  currentLang = lang === "fr" ? "fr" : "en";
+  document.documentElement.lang = currentLang;
+  try { localStorage.setItem("ui.lang", currentLang); } catch {}
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const k = el.dataset.i18n;
+    if (k) el.textContent = t(k);
+  });
+  document.querySelectorAll("[data-tipkey]").forEach((el) => {
+    el.dataset.tip = t(el.dataset.tipkey);
+  });
+  const feedMarkAll = document.querySelector('#feedsbar [data-cmd="markall"]');
+  if (feedMarkAll) {
+    feedMarkAll.dataset.tip = t("markAllFeedsRead");
+    feedMarkAll.title = t("markAllFeedsRead");
+    const lbl = feedMarkAll.querySelector(".tlabel");
+    if (lbl) lbl.textContent = t("markAllFeedsRead");
+  }
+  const q = $("#q");
+  if (q) q.placeholder = t("searchPlaceholder");
+  const ch = $("#cats-head");
+  if (ch) ch.title = ch.getAttribute("aria-expanded") === "true" ? t("categories") : t("expandCategories");
+  const colT = document.querySelector('#listhead [data-sort="title"]');
+  const colD = document.querySelector('#listhead [data-sort="date"]');
+  if (colT) colT.dataset.label = t("colTitle");
+  if (colD) colD.dataset.label = t("colDate");
+  paintSortHead();
+  if (!state.selected) {
+    const empty = $("#article > .empty");
+    if (empty) empty.textContent = t("selectArticle");
+  }
+  document.querySelectorAll(".tb-more").forEach((b) => b.setAttribute("aria-label", t("more")));
+  setStarButton($("#btn-star2"), !!state.current?.starred);
+  refreshKeyTips();
+  fitToolbars();
+}
+
 // A silent exception in here looks exactly like "the buttons do nothing", so
 // surface anything that escapes.
 window.addEventListener("error", (e) =>
-  toast("Erreur : " + (e.error?.message || e.message)));
+  toast(t("errorPrefix") + (e.error?.message || e.message)));
 window.addEventListener("unhandledrejection", (e) =>
-  toast("Erreur : " + (e.reason?.message || e.reason)));
+  toast(t("errorPrefix") + (e.reason?.message || e.reason)));
 
 const $ = (s) => document.querySelector(s);
 
 /// Filled in from the app itself at start-up, so the About page cannot drift
 /// from tauri.conf.json.
-let APP_VERSION = "1.0.0";
-const displayVersion = () => (APP_VERSION || "1.0.0").replace(/^(\d+\.\d+)\.0$/, "$1");
+let APP_VERSION = "1.1.0";
+const displayVersion = () => (APP_VERSION || "1.1.0").replace(/^(\d+\.\d+)\.0$/, "$1");
 window.__TAURI__.app?.getVersion?.()
   .then((v) => { if (v) APP_VERSION = v; })
   .catch(() => {});
@@ -124,7 +1164,7 @@ function renderSelection() {
   }
   const badge = $("#selcount");
   if (badge) {
-    badge.textContent = state.sel.size > 1 ? `${state.sel.size} sélectionnés` : "";
+    badge.textContent = state.sel.size > 1 ? t("selectedCount", state.sel.size) : "";
     badge.classList.toggle("show", state.sel.size > 1);
   }
 }
@@ -139,7 +1179,7 @@ function modalOpen() {
   return !!document.querySelector(".modal-back");
 }
 
-function ask({ title, placeholder = "", value = "", confirmLabel = "OK", danger = false }) {
+function ask({ title, placeholder = "", value = "", confirmLabel = t("ok"), danger = false }) {
   if (modalOpen()) return Promise.resolve(null);
   return new Promise((resolve) => {
     const back = document.createElement("div");
@@ -152,7 +1192,7 @@ function ask({ title, placeholder = "", value = "", confirmLabel = "OK", danger 
           ? `<input class="modal-input" placeholder="${esc(placeholder)}" value="${esc(value)}" spellcheck="false" autocomplete="off">`
           : ""}
         <div class="modal-row">
-          <button class="pill" data-cancel>Annuler</button>
+          <button class="pill" data-cancel>${esc(t("cancel"))}</button>
           <button class="primary${danger ? " danger" : ""}" data-ok>${confirmLabel}</button>
         </div>
       </div>`;
@@ -196,7 +1236,7 @@ function choose({ title, options }) {
               ${o.sub ? `<span class="c2">${esc(o.sub)}</span>` : ""}
             </button>`).join("")}
         </div>
-        <div class="modal-row"><button class="pill" data-cancel>Annuler</button></div>
+        <div class="modal-row"><button class="pill" data-cancel>${esc(t("cancel"))}</button></div>
       </div>`;
     document.body.append(back);
     const done = (v) => { back.remove(); document.removeEventListener("keydown", key, true); resolve(v); };
@@ -262,10 +1302,10 @@ function when(iso) {
   const d = new Date(iso);
   if (isNaN(d)) return "";
   const days = daysAgo(d);
-  if (days <= 0) return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  if (days < 7) return d.toLocaleDateString("fr-FR", { weekday: "short" }) + " " +
-                       d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  if (days <= 0) return d.toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" });
+  if (days < 7) return d.toLocaleDateString(loc(), { weekday: "short" }) + " " +
+                       d.toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleDateString(loc(), { day: "numeric", month: "short" });
 }
 /// Calendar days between `d` and today: 0 today, 1 yesterday. Counting
 /// 24-hour periods back from midnight made yesterday 0, so yesterday's
@@ -276,12 +1316,12 @@ function daysAgo(d) {
   return Math.round((t - a) / 86400000);
 }
 function dayKey(iso) {
-  const d = new Date(iso); if (isNaN(d)) return "Plus ancien";
+  const d = new Date(iso); if (isNaN(d)) return t("older");
   const days = daysAgo(d);
-  if (days <= 0) return "Aujourd'hui";
-  if (days === 1) return "Hier";
-  if (days < 7) return "Cette semaine";
-  return "Plus ancien";
+  if (days <= 0) return t("today");
+  if (days === 1) return t("yesterday");
+  if (days < 7) return t("thisWeek");
+  return t("older");
 }
 
 const CLOSE_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
@@ -307,7 +1347,7 @@ function setStarButton(el, on) {
   el.setAttribute("aria-pressed", String(!!on));
   // What refreshKeyTips reads, so a later shortcut change keeps "Unstar".
   el.dataset.keyaction = "star";
-  el.dataset.tip = on ? "Retirer des favoris" : "Favori";
+  el.dataset.tip = on ? t("cmdUnstar") : t("cmdStar");
   const k = keyHint("star");
   el.title = k ? `${el.dataset.tip} (${k})` : el.dataset.tip;
 }
@@ -345,7 +1385,7 @@ async function loadTree() {
     walk(tree, 0);
   } else {
     el.insertAdjacentHTML("beforeend",
-      '<div class="empty nofeeds">Aucun flux pour l\'instant.</div>');
+      `<div class="empty nofeeds">${esc(t("noFeedsYet"))}</div>`);
   }
 
   // --- categories, below the feeds ----------------------------------------
@@ -354,16 +1394,16 @@ async function loadTree() {
   // The tone is a class rather than a colour, because a colour would have to
   // ride in on a style attribute and those do not survive the CSP.
   const smart = [
-    ["unread", "Non lus", c.unread, ICON_DOT, "unread"],
-    ["all", "Tous les articles", c.total, ICON_INBOX, "dim"],
-    ["starred", "Favoris", c.starred, ICON_STAR, "star"],
-    ["deleted", "Corbeille", null, ICON_TRASH, "dim"],
+    ["unread", t("unread"), c.unread, ICON_DOT, "unread"],
+    ["all", t("allArticles"), c.total, ICON_INBOX, "dim"],
+    ["starred", t("starred"), c.starred, ICON_STAR, "star"],
+    ["deleted", t("trash"), null, ICON_TRASH, "dim"],
   ];
   for (const [scope, label, n, icon, tone] of smart)
     cats.append(row({ scope, label, count: n, depth: 0, icon, tone }));
 
   if (labelRows.length) {
-    cats.insertAdjacentHTML("beforeend", '<div class="caption labcap">ÉTIQUETTES</div>');
+    cats.insertAdjacentHTML("beforeend", `<div class="caption labcap">${esc(t("labelsUpper"))}</div>`);
     for (const l of labelRows) {
       const r = row({
         scope: "label:" + l.id, label: l.name, count: l.count, depth: 0,
@@ -405,7 +1445,7 @@ function textScale() {
 function setTextScale(v, { quiet = false } = {}) {
   document.documentElement.style.setProperty("--text-scale", String(v));
   try { localStorage.setItem("textScale", String(v)); } catch {}
-  if (!quiet) toast(`Taille du texte ${Math.round(v * 100)} %`);
+  if (!quiet) toast(t("textSizeToast", Math.round(v * 100)));
   const out = document.querySelector("[data-textsize]");
   if (out) out.textContent = `${Math.round(v * 100)}%`;
 }
@@ -434,7 +1474,7 @@ function uiFont() {
 function setUiFont(v, { quiet = false } = {}) {
   document.documentElement.style.setProperty("--fs", String(v));
   try { localStorage.setItem("uiFont", String(v)); } catch {}
-  if (!quiet) toast(`Texte de l'interface ${Math.round(v * 100)} %`);
+  if (!quiet) toast(t("uiTextSizeToast", Math.round(v * 100)));
   const out = document.querySelector("[data-uifont]");
   if (out) out.textContent = `${Math.round(v * 100)}%`;
   fitToolbars();
@@ -501,7 +1541,7 @@ function row(opts) {
   if (node) {
     icon = node.is_folder
       ? `<span class="twisty toggle" data-toggle="${node.id}" role="button"
-              aria-label="${node.expanded === false ? "Déplier" : "Replier"}" aria-expanded="${node.expanded !== false}">
+              aria-label="${node.expanded === false ? esc(t("expand")) : esc(t("collapse"))}" aria-expanded="${node.expanded !== false}">
            <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 6.5L8 10.5l4-4" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
       : feedIcon(node.id, label, "");
@@ -514,7 +1554,7 @@ function row(opts) {
   }
 
   const tail = node?.broken
-    ? `<span class="warnicon" title="Échec de la dernière actualisation"><svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+    ? `<span class="warnicon" title="${esc(t("lastUpdateFailed"))}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none">
          <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.3"/>
          <path d="M8 5.2v3.6M8 11.1v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>`
     : `<span class="count">${count ? count : ""}</span>`;
@@ -618,7 +1658,7 @@ function makeDraggable(el, node) {
     if (node.is_folder && (appSettings || SETTING_DEFAULTS)["feeds.folder_dblclick"] === "toggle") {
       toggleFolder(node);
     } else if (node.is_folder) {
-      ask({ title: "Renommer le dossier", placeholder: "Nom", value: node.title })
+      ask({ title: t("renameFolder"), placeholder: t("namePlaceholder"), value: node.title })
         .then((name) => { if (name) invoke("rename_node", { id: node.id, name }).then(() => renamed(node.id, name)); });
     } else {
       openFeedSettings(node.id);
@@ -768,7 +1808,7 @@ async function clearScope() {
   state.current = null;
   document.querySelectorAll(".node").forEach((n) => n.setAttribute("aria-current", "false"));
   $("#scopename").textContent = "";
-  $("#article").innerHTML = '<div class="empty">Sélectionnez un article.</div>';
+  $("#article").innerHTML = `<div class="empty">${esc(t("selectArticle"))}</div>`;
   await loadList();
 }
 
@@ -890,7 +1930,7 @@ function reconcileList(before) {
     if (!marker) {
       marker = document.createElement("div");
       marker.className = "more";
-      marker.textContent = "Chargement de la suite…";
+      marker.textContent = t("loadingMore");
     }
     want.push(marker);
     keep.add(marker);
@@ -998,10 +2038,10 @@ function labelChips(ids) {
 function marksHtml(i) {
   return `<div class="marks">
     <button class="star${i.starred ? " on" : ""}" data-star="${i.id}"
-            aria-label="${i.starred ? "Retirer des favoris" : "Ajouter aux favoris"}">${i.starred ? STAR_SOLID : STAR_OUTLINE}</button>
+            aria-label="${esc(i.starred ? t("removeStarAria") : t("addStarAria"))}">${i.starred ? STAR_SOLID : STAR_OUTLINE}</button>
     <button class="dot" data-dot="${i.id}" aria-pressed="${!i.read}"
-            aria-label="Marquer comme ${i.read ? "non lu" : "lu"}"
-            title="Marquer comme ${i.read ? "non lu" : "lu"}">${DOT}</button>
+            aria-label="${esc(i.read ? t("markAsUnread") : t("markAsRead"))}"
+            title="${esc(i.read ? t("markAsUnread") : t("markAsRead"))}">${DOT}</button>
   </div>`;
 }
 
@@ -1022,7 +2062,7 @@ function listGrouper() {
   const sortKey = state.sort.replace(/^-/, "");
   return sortKey === "date" ? (i) => dayKey(i.published)
     : sortKey === "feed" ? (i) => i.feed_title || "?"
-    : sortKey === "author" ? (i) => i.author || "Sans auteur"
+    : sortKey === "author" ? (i) => i.author || t("noAuthor")
     : null;
 }
 
@@ -1035,7 +2075,7 @@ function rowHtml(i, paper) {
     const body = open
       ? (state.current
           ? `<div class="full"><div class="prose" data-prose="${i.id}"></div></div>`
-          : `<div class="ex">${state.failed === i.id ? "Impossible de charger cet article." : "Chargement…"}</div>`)
+          : `<div class="ex">${esc(state.failed === i.id ? t("couldNotLoadArticle") : t("loading"))}</div>`)
       : (i.excerpt ? `<div class="ex">${esc(i.excerpt)}</div>` : "");
     return `<div class="item${i.read ? " read" : ""}" data-id="${i.id}"
                   aria-selected="${open}" data-sel="${state.sel.has(i.id)}">
@@ -1048,8 +2088,8 @@ function rowHtml(i, paper) {
       </div>
       ${body}
       ${open ? `<div class="cardbar">
-        <button class="pill" data-open="${i.id}"${i.link ? "" : " disabled"}>Ouvrir dans le navigateur</button>
-        <button class="pill" data-collapse="${i.id}">Replier</button>
+        <button class="pill" data-open="${i.id}"${i.link ? "" : " disabled"}>${esc(t("cmdOpenExt"))}</button>
+        <button class="pill" data-collapse="${i.id}">${esc(t("collapse"))}</button>
       </div>` : ""}
     </div>`;
   }
@@ -1119,14 +2159,14 @@ function renderList() {
   drawnLayout = document.documentElement.dataset.layout;
 
   if (!items.length) {
-    el.innerHTML = `<div class="empty">${
-      !listScope() ? "Sélectionnez un flux." : q ? "Aucun résultat." : "Rien ici."}</div>`;
+    el.innerHTML = `<div class="empty">${esc(
+      !listScope() ? t("selectFeed") : q ? t("noResults") : t("nothingHere"))}</div>`;
     renderSelection();
     return;
   }
 
   let html = rowsHtml(items, null);
-  if (state.more) html += `<div class="more">Chargement de la suite…</div>`;
+  if (state.more) html += `<div class="more">${esc(t("loadingMore"))}</div>`;
   el.innerHTML = html;
   paint(el);
   fillOpenCard(el);
@@ -1168,7 +2208,7 @@ function appendRows(added) {
     if (rowNodes) t.content.querySelectorAll(".item").forEach((n) => rowNodes.set(Number(n.dataset.id), n));
     el.append(t.content);
   }
-  if (state.more) el.insertAdjacentHTML("beforeend", `<div class="more">Chargement de la suite…</div>`);
+  if (state.more) el.insertAdjacentHTML("beforeend", `<div class="more">${esc(t("loadingMore"))}</div>`);
 }
 
 /// Put each row's feed icon in line with state.icons, touching nothing else.
@@ -1342,14 +2382,14 @@ async function openArticle(id, { keepSelection = false } = {}) {
   if (!keepSelection) { state.sel = new Set([id]); state.anchor = id; }
   redrawRows([was, id]);
   renderSelection();
-  $("#article").innerHTML = '<div class="empty">Chargement…</div>';
+  $("#article").innerHTML = `<div class="empty">${esc(t("loading"))}</div>`;
 
   let a;
   try {
     a = await invoke("article", { id });
   } catch (e) {
     if (state.selected !== id) return;
-    $("#article").innerHTML = `<div class="empty">Impossible de charger cet article.<br><small>${esc(e)}</small></div>`;
+    $("#article").innerHTML = `<div class="empty">${esc(t("couldNotLoadArticle"))}<br><small>${esc(e)}</small></div>`;
     // In newspaper the reading pane is hidden; the card says it instead of
     // "Loading…" for ever.
     state.failed = id;
@@ -1366,11 +2406,11 @@ async function openArticle(id, { keepSelection = false } = {}) {
     <div class="kicker">
       <span class="src">${esc(a.feed_title)}</span>
       <span class="faint">·</span>
-      <span class="when">${a.published ? new Date(a.published).toLocaleString("fr-FR") : ""}</span>
-      ${a.from_feed ? '<span class="chip summarychip">résumé uniquement</span>' : ""}
+      <span class="when">${a.published ? new Date(a.published).toLocaleString(loc()) : ""}</span>
+      ${a.from_feed ? `<span class="chip summarychip">${esc(t("summaryOnlyChip"))}</span>` : ""}
     </div>
     <h1 class="headline">${esc(a.title)}</h1>
-    <div class="byline">${a.byline ? esc(a.byline) + " · " : ""}${a.read_minutes} min de lecture</div>
+    <div class="byline">${a.byline ? esc(a.byline) + " · " : ""}${esc(t("minRead", a.read_minutes))}</div>
     <div class="prose"></div>
    </div>`;
 
@@ -1387,7 +2427,7 @@ async function openArticle(id, { keepSelection = false } = {}) {
   // rather than looking like that is all there is.
   if (a.pending) {
     $("#article .kicker")?.insertAdjacentHTML("beforeend",
-      '<span class="chip pendingchip">récupération de l\'article complet…</span>');
+      `<span class="chip pendingchip">${esc(t("fetchingFullArticle"))}</span>`);
   }
   $("#openext").disabled = !a.link;
   $("#openext").dataset.href = a.link || "";
@@ -1472,8 +2512,8 @@ function setUpdating(on, p) {
     return;
   }
   const text = p && p.total
-    ? `Actualisation ${p.done}/${p.total}${p.title ? " · " + p.title : ""}`
-    : "Actualisation…";
+    ? t("updatingProgress", p.done, p.total, p.title || "")
+    : t("updating");
   msg.innerHTML = '<span class="dotpulse"></span>';
   msg.append(text);
 }
@@ -1486,8 +2526,8 @@ $("#btn-update").onclick = async () => {
   try {
     const r = await invoke("update_all");
     toast(r.attempted === 0
-      ? "Rien à actualiser pour le moment"
-      : `${r.new_articles} nouveau${r.new_articles > 1 ? "x" : ""} · ${r.not_modified} inchangé${r.not_modified > 1 ? "s" : ""}${r.failed ? ` · ${r.failed} échec${r.failed > 1 ? "s" : ""}` : ""}`);
+      ? t("nothingToUpdate")
+      : t("updateSummary", r.new_articles, r.not_modified, r.failed));
     await loadTree();
     await loadList();
     await refreshStatus();
@@ -1500,12 +2540,12 @@ $("#btn-update").onclick = async () => {
 };
 
 const addFeed = async () => {
-  const address = await ask({ title: "Ajouter un flux", placeholder: "Adresse du site ou du flux, ex. example.com",
-                              confirmLabel: "Ajouter" });
+  const address = await ask({ title: t("cmdAddFeed"), placeholder: t("feedUrlPlaceholder"),
+                              confirmLabel: t("add") });
   if (!address) return;
   // A site's address works as well as its feed's: the page is asked which
   // feeds it has.
-  toast("Recherche du flux…");
+  toast(t("lookingForFeed"));
   let found;
   try { found = await invoke("discover_feed", { address }); }
   catch (e) {
@@ -1515,21 +2555,21 @@ const addFeed = async () => {
     const typed = address.includes("://") ? address.trim() : `https://${address.trim()}`;
     const needsSignIn = String(e).includes("http 401");
     if (!needsSignIn) {
-      const go = await ask({ title: `Impossible de vérifier ${typed}. L'ajouter quand même ?`, placeholder: null,
-                             confirmLabel: "Ajouter quand même" });
+      const go = await ask({ title: t("couldNotCheckFeed", typed), placeholder: null,
+                             confirmLabel: t("addAnyway") });
       if (!go) return;
     }
     found = [{ url: typed, title: null, subscribed: false, signIn: needsSignIn }];
   }
-  if (!found.length) return toast("Aucun flux trouvé à cette adresse");
-  if (!found.some((f) => !f.subscribed)) return toast("Vous êtes déjà abonné à ce flux");
+  if (!found.length) return toast(t("noFeedFound"));
+  if (!found.some((f) => !f.subscribed)) return toast(t("alreadySubscribed"));
   let url = found.find((f) => !f.subscribed).url;
   if (found.length > 1) {
     url = await choose({
-      title: "Ce site propose plusieurs flux",
+      title: t("siteHasMultipleFeeds"),
       options: found.map((f) => ({
         label: f.title || f.url, sub: f.title ? f.url : "", value: f.url,
-        disabled: f.subscribed, note: f.subscribed ? "abonné" : "",
+        disabled: f.subscribed, note: f.subscribed ? t("subscribed") : "",
       })),
     });
     if (!url) return;
@@ -1538,10 +2578,10 @@ const addFeed = async () => {
     const id = await invoke("add_feed", { url, parentId: null });
     await loadTree();
     if (found.find((f) => f.url === url)?.signIn) {
-      toast("Ce flux nécessite un nom d'utilisateur et un mot de passe");
+      toast(t("feedNeedsSignIn"));
       return openFeedSettings(id);
     }
-    toast("Ajouté, récupération…");
+    toast(t("addedFetching"));
     const r = await invoke("update_feed_now", { id });
     await loadTree();
     await loadList();
@@ -1549,14 +2589,14 @@ const addFeed = async () => {
     invoke("refresh_feed_icon", { id })
       .then(async (found) => { if (found) { await loadIcons(); await loadTree(); refreshRowIcons(); } })
       .catch(() => {});
-    toast(r.failed ? "Ajouté, mais la première récupération a échoué" : `Ajouté, ${r.new_articles} article${r.new_articles > 1 ? "s" : ""}`);
+    toast(r.failed ? t("addedFirstFetchFailed") : t("addedArticles", r.new_articles));
   } catch (e) { toast(String(e)); }
 };
 $("#btn-addfeed").onclick = addFeed;
 $("#btn-addfeed2").onclick = addFeed;
 
 $("#btn-addfolder").onclick = async () => {
-  const name = await ask({ title: "Nouveau dossier", placeholder: "Nom du dossier" });
+  const name = await ask({ title: t("newFolder"), placeholder: t("folderName") });
   if (!name) return;
   await invoke("add_folder", { name, parentId: null });
   loadTree();
@@ -1564,9 +2604,9 @@ $("#btn-addfolder").onclick = async () => {
 
 $("#btn-refreshone").onclick = async () => {
   const cur = document.querySelector('.node[aria-current="true"]');
-  if (!cur?.dataset.id) return toast("Sélectionnez d'abord un flux");
+  if (!cur?.dataset.id) return toast(t("selectFeedFirst"));
   const r = await invoke("update_feed_now", { id: Number(cur.dataset.id) });
-  toast(r.failed ? "Échec de l'actualisation" : r.not_modified ? "Aucun changement" : `${r.new_articles} nouveau${r.new_articles > 1 ? "x" : ""}`);
+  toast(r.failed ? t("updateFailed") : r.not_modified ? t("noChanges") : t("newBadge", r.new_articles));
   loadTree(); loadList();
 };
 
@@ -1584,14 +2624,14 @@ async function renamed(id, name) {
 }
 
 async function removeNode(cur) {
-  if (!cur?.dataset.id) return toast("Sélectionnez d'abord un flux");
+  if (!cur?.dataset.id) return toast(t("selectFeedFirst"));
   const folder = cur.dataset.scope?.startsWith("folder:");
   const ok = await ask({
     title: folder
-      ? `Supprimer le dossier « ${cur.dataset.label} », tous les flux qu'il contient et leurs articles ?`
-      : `Supprimer « ${cur.dataset.label} » et ses articles ?`,
+      ? t("confirmDeleteFolder", cur.dataset.label)
+      : t("confirmDeleteFeed", cur.dataset.label),
     placeholder: null,
-    confirmLabel: "Supprimer",
+    confirmLabel: t("delete"),
     danger: true,
   });
   if (!ok) return;
@@ -1643,18 +2683,18 @@ async function deleteArticles(ids) {
   const restoring = state.scope === "deleted";
   await invoke("set_deleted", { ids, deleted: !restoring });
   pushUndo(
-    restoring ? `restaurer ${ids.length}` : `supprimer ${ids.length}`,
+    restoring ? t("undoRestore", ids.length) : t("undoDelete", ids.length),
     () => invoke("set_deleted", { ids, deleted: restoring }),
   );
   if (ids.includes(state.selected)) {
     state.selected = null;
     state.current = null;
-    $("#article").innerHTML = '<div class="empty">Sélectionnez un article.</div>';
+    $("#article").innerHTML = `<div class="empty">${esc(t("selectArticle"))}</div>`;
   }
   setSelection([]);
   toast(ids.length > 1
-    ? `${restoring ? "Restaurés" : "Supprimés"} : ${ids.length} articles`
-    : restoring ? "Restauré" : "Supprimé");
+    ? (restoring ? t("restoredMany", ids.length) : t("deletedMany", ids.length))
+    : (restoring ? t("restoredOne") : t("deletedOne")));
   await loadList(); await loadTree(); await refreshStatus();
 }
 
@@ -1664,16 +2704,16 @@ $("#btn-listmarkall").onclick = async () => {
   // It is one button copied onto each bar, so it used to mark only the
   // selected feed wherever it was pressed.
   const everything = !!toolbarAnchor?.closest?.("#feedsbar");
-  if (!everything && !state.scope) return toast("Sélectionnez d'abord un flux");
+  if (!everything && !state.scope) return toast(t("selectFeedFirst"));
   // The backend returns every id it marked, including ones beyond the 500
   // the list loads, so undo puts all of them back.
   const wasUnread = await invoke("mark_scope_read", { scope: everything ? "all" : state.scope });
   const unread = wasUnread.length;
-  if (!unread) return toast(everything ? "Aucun article non lu" : "Aucun article non lu ici");
-  pushUndo(`marquer ${unread} lu${unread > 1 ? "s" : ""}`,
+  if (!unread) return toast(everything ? t("noUnread") : t("noUnreadHere"));
+  pushUndo(t("undoMarkRead", unread),
            () => invoke("set_read", { ids: wasUnread, read: false }));
   await loadList(); await loadTree(); await refreshStatus();
-  toast(everything ? `${unread} article${unread > 1 ? "s" : ""} marqué${unread > 1 ? "s" : ""} comme lu${unread > 1 ? "s" : ""} dans tous les flux` : `${unread} article${unread > 1 ? "s" : ""} marqué${unread > 1 ? "s" : ""} comme lu${unread > 1 ? "s" : ""}`);
+  toast(everything ? t("markedReadAll", unread) : t("markedRead", unread));
 };
 
 $("#btn-prev").onclick = () => step(-1);
@@ -1684,32 +2724,32 @@ $("#btn-import").onclick = async () => {
   let picked;
   try {
     picked = await dialog.open({
-      title: "Importer",
+      title: t("importTitle"),
       multiple: false,
       directory: false,
       filters: [
-        { name: "Abonnements", extensions: ["opml", "xml", "db", "sqlite", "sqlite3"] },
+        { name: t("filterSubscriptions"), extensions: ["opml", "xml", "db", "sqlite", "sqlite3"] },
         { name: "OPML", extensions: ["opml", "xml"] },
-        { name: "Base de données QuiteRSS", extensions: ["db", "sqlite", "sqlite3"] },
-        { name: "Tous les fichiers", extensions: ["*"] },
+        { name: t("filterQuiteRss"), extensions: ["db", "sqlite", "sqlite3"] },
+        { name: t("filterAllFiles"), extensions: ["*"] },
       ],
     });
   } catch (e) {
-    return toast("Impossible d'ouvrir le sélecteur de fichiers : " + e);
+    return toast(t("couldNotOpenFilePicker", e));
   }
   if (!picked) return;
   // The plugin returns a string, an array, or an object depending on version.
   const path = Array.isArray(picked) ? picked[0] : (picked.path ?? picked);
 
   try {
-    toast("Importation…");
+    toast(t("importing"));
     const r = await invoke("import_file", { path });
     const bits = [];
-    if (r.feeds) bits.push(`${r.feeds} flux`);
-    if (r.folders) bits.push(`${r.folders} dossier${r.folders === 1 ? "" : "s"}`);
-    if (r.news) bits.push(`${r.news} article${r.news === 1 ? "" : "s"}`);
-    if (r.duplicates) bits.push(`${r.duplicates} déjà abonné${r.duplicates === 1 ? "" : "s"}`);
-    toast(bits.length ? "Importé : " + bits.join(", ") : "Rien de nouveau à importer");
+    if (r.feeds) bits.push(t("importFeeds", r.feeds));
+    if (r.folders) bits.push(t("importFolders", r.folders));
+    if (r.news) bits.push(t("importNews", r.news));
+    if (r.duplicates) bits.push(t("importDupes", r.duplicates));
+    toast(bits.length ? t("importedSummary", bits) : t("nothingNewToImport"));
     if (r.skipped.length) console.warn("import skipped:", r.skipped);
     await loadTree();
     await loadList();
@@ -1721,17 +2761,17 @@ $("#btn-export").onclick = async () => {
   let path;
   try {
     path = await dialog.save({
-      title: "Exporter en OPML",
+      title: t("exportTitle"),
       defaultPath: "Z-RSS.opml",
       filters: [{ name: "OPML", extensions: ["opml"] }],
     });
   } catch (e) {
-    return toast("Impossible d'ouvrir la boîte d'enregistrement : " + e);
+    return toast(t("couldNotOpenSaveDialog", e));
   }
   if (!path) return;
   try {
     const n = await invoke("export_opml", { path });
-    toast(`${n} flux exporté${n === 1 ? "" : "s"}`);
+    toast(t("exportedFeeds", n));
   } catch (e) { toast(String(e)); }
 };
 
@@ -1750,10 +2790,10 @@ function pushUndo(label, run) {
 
 async function undo() {
   const u = undoStack.pop();
-  if (!u) return toast("Rien à annuler");
+  if (!u) return toast(t("nothingToUndo"));
   try {
     await u.run();
-    toast("Annulé : " + u.label);
+    toast(t("undone", u.label));
     await loadList(); await loadTree(); await refreshStatus();
   } catch (e) {
     toast(String(e));
@@ -1853,13 +2893,13 @@ addEventListener("scroll", () => closeCtx(), true);
 addEventListener("resize", () => closeCtx());
 addEventListener("blur", () => closeCtx());
 
-async function copyText(text, what = "Copié") {
+async function copyText(text, what = t("copied")) {
   if (!text) return;
   try {
     await clipboard.writeText(text);
     toast(what);
   } catch (e) {
-    toast("Impossible de copier : " + e);
+    toast(t("copyFailed", e));
   }
 }
 
@@ -1881,15 +2921,15 @@ document.addEventListener("contextmenu", async (e) => {
     if (scope.startsWith("label:")) {
       const lid = Number(scope.slice(6));
       return showCtx(x, y, [
-        { label: "Tout marquer comme lu", run: async () => {
+        { label: t("cmdMarkAllRead"), run: async () => {
             await invoke("mark_scope_read", { scope });
             await loadList(); await loadTree(); await refreshStatus();
           } },
         "-",
-        { label: "Modifier l'étiquette…", run: () => editLabelById(lid) },
-        { label: "Supprimer l'étiquette…", danger: true, run: () => deleteLabelById(lid) },
+        { label: t("ctxEditLabel"), run: () => editLabelById(lid) },
+        { label: t("ctxDeleteLabel"), danger: true, run: () => deleteLabelById(lid) },
         "-",
-        { label: "Gérer les étiquettes…", run: () => openSettings("labels") },
+        { label: t("ctxManageLabels"), run: () => openSettings("labels") },
       ], label);
     }
 
@@ -1898,11 +2938,11 @@ document.addEventListener("contextmenu", async (e) => {
       // Deleted folder itself, not only in Tools and Settings.
       if (scope === "deleted") {
         return showCtx(x, y, [
-          { label: "Vider la corbeille…", danger: true, run: () => emptyTrash() },
+          { label: t("ctxEmptyTrash"), danger: true, run: () => emptyTrash() },
         ], label);
       }
       return showCtx(x, y, [
-        { label: "Tout marquer comme lu", run: async () => {
+        { label: t("cmdMarkAllRead"), run: async () => {
             await invoke("mark_scope_read", { scope });
             await loadList(); await loadTree(); await refreshStatus();
           } },
@@ -1914,13 +2954,13 @@ document.addEventListener("contextmenu", async (e) => {
     const items = [];
 
     {
-      items.push({ label: isFolder ? "Actualiser ce dossier" : "Actualiser ce flux", run: async () => {
+      items.push({ label: isFolder ? t("ctxUpdateFolder") : t("ctxUpdateFeed"), run: async () => {
         const r = await invoke("update_feed_now", { id });
-        toast(r.failed ? "Échec de l'actualisation" : r.not_modified ? "Aucun changement" : `${r.new_articles} nouveau${r.new_articles > 1 ? "x" : ""}`);
+        toast(r.failed ? t("updateFailed") : r.not_modified ? t("noChanges") : t("newBadge", r.new_articles));
         await loadTree(); await loadList();
       }});
     }
-    items.push({ label: isFolder ? "Marquer le dossier comme lu" : "Marquer le flux comme lu", run: async () => {
+    items.push({ label: isFolder ? t("ctxMarkFolderRead") : t("ctxMarkFeedRead"), run: async () => {
       await invoke("mark_scope_read", { scope });
       await loadList(); await loadTree(); await refreshStatus();
     }});
@@ -1928,38 +2968,38 @@ document.addEventListener("contextmenu", async (e) => {
 
     if (!isFolder) {
       const descOnly = feed?.reading_mode === 1;
-      items.push({ label: "Lecture : article complet", checked: !descOnly, run: async () => {
+      items.push({ label: t("ctxReadFull"), checked: !descOnly, run: async () => {
         await invoke("set_reading_mode", { id, descriptionOnly: false });
-        await loadTree(); toast("Article complet");
+        await loadTree(); toast(t("ctxFullArticleToast"));
       }});
-      items.push({ label: "Lecture : résumé uniquement", checked: descOnly, run: async () => {
+      items.push({ label: t("ctxReadSummary"), checked: descOnly, run: async () => {
         await invoke("set_reading_mode", { id, descriptionOnly: true });
-        await loadTree(); toast("Résumé uniquement");
+        await loadTree(); toast(t("ctxSummaryOnlyToast"));
       }});
       items.push("-");
-      items.push({ label: "Copier l'adresse du flux", run: () => copyText(feed?.xml_url, "Adresse du flux copiée") });
-      items.push({ label: "Ouvrir le site dans le navigateur", disabled: !feed?.html_url,
+      items.push({ label: t("ctxCopyFeedUrl"), run: () => copyText(feed?.xml_url, t("ctxFeedUrlCopied")) });
+      items.push({ label: t("ctxOpenSite"), disabled: !feed?.html_url,
                    run: () => openUrl(feed.html_url) });
       items.push("-");
     } else {
-      items.push({ label: "Nouveau dossier à l'intérieur", run: async () => {
-        const name = await ask({ title: "Nouveau dossier", placeholder: "Nom du dossier" });
+      items.push({ label: t("ctxNewFolderInside"), run: async () => {
+        const name = await ask({ title: t("newFolder"), placeholder: t("folderName") });
         if (name) { await invoke("add_folder", { name, parentId: id }); loadTree(); }
       }});
     }
 
     if (!isFolder) {
-      items.push({ label: "Propriétés…", run: () => openFeedSettings(id) });
+      items.push({ label: t("ctxProperties"), run: () => openFeedSettings(id) });
     }
-    items.push({ label: "Renommer…", run: async () => {
-      const name = await ask({ title: "Renommer", placeholder: "Nom", value: label });
+    items.push({ label: t("ctxRename"), run: async () => {
+      const name = await ask({ title: t("rename"), placeholder: t("namePlaceholder"), value: label });
       if (name) { await invoke("rename_node", { id, name }); renamed(id, name); }
     }});
-    items.push({ label: isFolder ? "Supprimer le dossier et ses flux" : "Se désabonner", danger: true,
+    items.push({ label: isFolder ? t("ctxDeleteFolderAndFeeds") : t("ctxUnsubscribe"), danger: true,
       run: async () => {
         const ok = await ask({
-          title: `Supprimer « ${label} » et ses articles ?`,
-          placeholder: null, confirmLabel: "Supprimer", danger: true,
+          title: t("confirmDeleteFeed", label),
+          placeholder: null, confirmLabel: t("delete"), danger: true,
         });
         if (!ok) return;
         await invoke("remove_feed", { id });
@@ -1992,48 +3032,48 @@ document.addEventListener("contextmenu", async (e) => {
 
     if (many) {
       return showCtx(x, y, [
-        { label: allStarred ? "Retirer des favoris" : "Ajouter aux favoris", run: async () => {
+        { label: allStarred ? t("ctxRemoveStar") : t("ctxAddStar"), run: async () => {
             await invoke("set_starred", { ids, starred: !allStarred });
             rows.forEach((i) => { i.starred = !allStarred; });
             redrawRows(ids); loadTree();
           }},
-        { label: allRead ? "Marquer comme non lu" : "Marquer comme lu", run: async () => {
+        { label: allRead ? t("markAsUnread") : t("markAsRead"), run: async () => {
             await invoke("set_read", { ids, read: !allRead });
             rows.forEach((i) => { i.read = !allRead; });
             redrawRows(ids); loadTree(); refreshStatus();
           }},
-        { label: "Étiquettes", items: () => labelMenuItems() },
+        { label: t("cmdLabels"), items: () => labelMenuItems() },
         "-",
-        { label: "Tout sélectionner", run: selectAllVisible },
-        { label: "Effacer la sélection", run: () => setSelection(state.selected ? [state.selected] : []) },
+        { label: t("ctxSelectAll"), run: selectAllVisible },
+        { label: t("ctxClearSelection"), run: () => setSelection(state.selected ? [state.selected] : []) },
         "-",
-        { label: state.scope === "deleted" ? "Restaurer" : "Supprimer",
+        { label: state.scope === "deleted" ? t("restore") : t("delete"),
           danger: state.scope !== "deleted",
           run: () => $("#btn-delete").click() },
-      ], `${ids.length} articles sélectionnés`);
+      ], t("ctxSelectedHeader", ids.length));
     }
 
     return showCtx(x, y, [
-      { label: "Ouvrir dans le navigateur", disabled: !art.link, run: () => openUrl(art.link) },
-      { label: "Copier le lien", disabled: !art.link, run: () => copyText(art.link, "Lien copié") },
-      { label: "Copier le titre", run: () => copyText(art.title, "Titre copié") },
+      { label: t("cmdOpenExt"), disabled: !art.link, run: () => openUrl(art.link) },
+      { label: t("ctxCopyLink"), disabled: !art.link, run: () => copyText(art.link, t("ctxLinkCopied")) },
+      { label: t("ctxCopyTitle"), run: () => copyText(art.title, t("ctxTitleCopied")) },
       "-",
-      { label: art.starred ? "Retirer des favoris" : "Favori", checked: art.starred, run: async () => {
+      { label: art.starred ? t("cmdUnstar") : t("cmdStar"), checked: art.starred, run: async () => {
           art.starred = !art.starred;
           await invoke("set_starred", { ids: [id], starred: art.starred });
           if (state.selected === id) setStarButton($("#btn-star2"), art.starred);
           redrawRows([id]); loadTree();
         }},
-      { label: art.read ? "Marquer comme non lu" : "Marquer comme lu", run: async () => {
+      { label: art.read ? t("markAsUnread") : t("markAsRead"), run: async () => {
           art.read = !art.read;
           await invoke("set_read", { ids: [id], read: art.read });
           redrawRows([id]); loadTree(); refreshStatus();
         }},
-      { label: "Étiquettes", items: () => labelMenuItems() },
+      { label: t("cmdLabels"), items: () => labelMenuItems() },
       "-",
-      { label: "Tout sélectionner", run: selectAllVisible },
+      { label: t("ctxSelectAll"), run: selectAllVisible },
       "-",
-      { label: "Marquer au-dessus comme lu", run: async () => {
+      { label: t("ctxMarkAboveRead"), run: async () => {
           const shown = visibleItems();
           const idx = shown.findIndex((i) => i.id === id);
           const ids = shown.slice(0, idx + 1).filter((i) => !i.read).map((i) => i.id);
@@ -2042,15 +3082,15 @@ document.addEventListener("contextmenu", async (e) => {
           await loadList(); await loadTree(); await refreshStatus();
         }},
       "-",
-      { label: state.scope === "deleted" ? "Restaurer" : "Supprimer", danger: state.scope !== "deleted",
+      { label: state.scope === "deleted" ? t("restore") : t("delete"), danger: state.scope !== "deleted",
         run: async () => {
           const del = state.scope !== "deleted";
           await invoke("set_deleted", { ids: [id], deleted: del });
-          pushUndo(del ? "supprimer" : "restaurer",
+          pushUndo(del ? t("undoDeleteOne") : t("undoRestoreOne"),
                    () => invoke("set_deleted", { ids: [id], deleted: !del }));
           if (state.selected === id) {
             state.selected = null;
-            $("#article").innerHTML = '<div class="empty">Sélectionnez un article.</div>';
+            $("#article").innerHTML = `<div class="empty">${esc(t("selectArticle"))}</div>`;
           }
           await loadList(); await loadTree(); await refreshStatus();
         }},
@@ -2066,15 +3106,15 @@ document.addEventListener("contextmenu", async (e) => {
 
     return showCtx(x, y, [
       ...(link ? [
-        { label: "Ouvrir le lien dans le navigateur", run: () => openUrl(link) },
-        { label: "Copier l'adresse du lien", run: () => copyText(link, "Lien copié") },
+        { label: t("ctxOpenLinkBrowser"), run: () => openUrl(link) },
+        { label: t("ctxCopyLinkUrl"), run: () => copyText(link, t("ctxLinkCopied")) },
         "-",
       ] : []),
-      ...(img ? [{ label: "Copier l'adresse de l'image", run: () => copyText(img, "Adresse de l'image copiée") }, "-"] : []),
-      { label: "Copier la sélection", disabled: !sel, run: () => copyText(sel, "Copié") },
+      ...(img ? [{ label: t("ctxCopyImageUrl"), run: () => copyText(img, t("ctxImageUrlCopied")) }, "-"] : []),
+      { label: t("ctxCopySelection"), disabled: !sel, run: () => copyText(sel, t("copied")) },
       "-",
-      { label: "Ouvrir l'article dans le navigateur", disabled: !art?.link, run: () => openUrl(art.link) },
-      { label: "Copier le lien de l'article", disabled: !art?.link, run: () => copyText(art.link, "Lien copié") },
+      { label: t("ctxOpenArticleBrowser"), disabled: !art?.link, run: () => openUrl(art.link) },
+      { label: t("ctxCopyArticleLink"), disabled: !art?.link, run: () => copyText(art.link, t("ctxLinkCopied")) },
     ], art?.title);
   }
 
@@ -2082,12 +3122,12 @@ document.addEventListener("contextmenu", async (e) => {
   // Also the way back in when every toolbar has been customised away, so it
   // carries the whole app menu rather than a handful of shortcuts.
   showCtx(x, y, [
-    { label: "Tout actualiser", run: () => $("#btn-update").click() },
-    { label: "Ajouter un flux…", run: addFeed },
-    { label: "Nouveau dossier…", run: () => $("#btn-addfolder").click() },
+    { label: t("cmdUpdate"), run: () => $("#btn-update").click() },
+    { label: t("ctxAddFeedEllipsis"), run: addFeed },
+    { label: t("ctxNewFolderEllipsis"), run: () => $("#btn-addfolder").click() },
     "-",
-    { label: "Paramètres…", hint: keyHint("settings"), run: () => openSettings() },
-    { label: "Menu", items: () => appMenu() },
+    { label: t("ctxSettingsEllipsis"), hint: keyHint("settings"), run: () => openSettings() },
+    { label: t("cmdAppMenu"), items: () => appMenu() },
   ]);
 });
 
@@ -2110,83 +3150,83 @@ function appMenu() {
   const bars = toolbarConfig();
 
   return [
-    { label: "Ajouter", items: [
-      { label: "Flux…", hint: keyHint("addFeed"), run: addFeed },
-      { label: "Dossier…", run: () => $("#btn-addfolder").click() },
+    { label: t("menuAdd"), items: [
+      { label: t("menuFeed"), hint: keyHint("addFeed"), run: addFeed },
+      { label: t("menuFolder"), run: () => $("#btn-addfolder").click() },
     ]},
     "-",
-    { label: "Importer…", run: () => $("#btn-import").click() },
-    { label: "Exporter OPML…", run: () => $("#btn-export").click() },
-    { label: "Créer une sauvegarde…", run: backupDatabase },
+    { label: t("menuImport"), run: () => $("#btn-import").click() },
+    { label: t("menuExport"), run: () => $("#btn-export").click() },
+    { label: t("menuBackup"), run: backupDatabase },
     "-",
-    { label: "Affichage", items: [
-      { label: "Taille du texte de l'interface", items: [
-        { label: "Plus grand", hint: keyHint("uiBigger"), run: uiBigger },
-        { label: "Plus petit", hint: keyHint("uiSmaller"), run: uiSmaller },
-        { label: "Réinitialiser", hint: keyHint("uiReset"), run: uiReset },
+    { label: t("menuView"), items: [
+      { label: t("menuUiTextSize"), items: [
+        { label: t("menuBigger"), hint: keyHint("uiBigger"), run: uiBigger },
+        { label: t("menuSmaller"), hint: keyHint("uiSmaller"), run: uiSmaller },
+        { label: t("reset"), hint: keyHint("uiReset"), run: uiReset },
       ]},
-      { label: "Taille du texte des articles", items: [
-        { label: "Plus grand", hint: keyHint("textBigger"), run: textBigger },
-        { label: "Plus petit", hint: keyHint("textSmaller"), run: textSmaller },
-        { label: "Réinitialiser", hint: keyHint("textReset"), run: textReset },
+      { label: t("menuArticleTextSize"), items: [
+        { label: t("menuBigger"), hint: keyHint("textBigger"), run: textBigger },
+        { label: t("menuSmaller"), hint: keyHint("textSmaller"), run: textSmaller },
+        { label: t("reset"), hint: keyHint("textReset"), run: textReset },
       ]},
-      { label: "Trier par", items: () => {
+      { label: t("menuSortBy"), items: () => {
         const key = state.sort.replace(/^-/, "");
         const desc = state.sort.startsWith("-");
         return [
-          ...[["date", "Date"], ["title", "Titre"], ["author", "Auteur"], ["feed", "Flux"]].map(([k, name]) => ({
+          ...[["date", t("sortDate")], ["title", t("sortTitle")], ["author", t("sortAuthor")], ["feed", t("sortFeed")]].map(([k, name]) => ({
             label: name, checked: key === k,
             run: () => setSort(desc ? `-${k}` : k),
           })),
           "-",
-          { label: "Croissant", checked: !desc, run: () => setSort(key) },
-          { label: "Décroissant", checked: desc, run: () => setSort(`-${key}`) },
+          { label: t("sortAsc"), checked: !desc, run: () => setSort(key) },
+          { label: t("sortDesc"), checked: desc, run: () => setSort(`-${key}`) },
         ];
       }},
       "-",
-      { label: "Barres d'outils", items: () => [
+      { label: t("menuToolbars"), items: () => [
         ...Object.entries(TOOLBARS).map(([k, spec]) => ({
-          label: spec.name, checked: bars[k].show,
+          label: t(spec.nameKey), checked: bars[k].show,
           run: () => { const c = toolbarConfig(); c[k].show = !c[k].show; saveToolbars(c); },
         })),
         "-",
-        { label: "Personnaliser…", run: () => openSettings("toolbars") },
+        { label: t("menuCustomize"), run: () => openSettings("toolbars") },
       ]},
-      { label: "Panneau des catégories", checked: $("#cats-head").getAttribute("aria-expanded") === "true",
+      { label: t("menuCategoriesPane"), checked: $("#cats-head").getAttribute("aria-expanded") === "true",
         run: () => $("#cats-head").click() },
     ]},
-    { label: "Flux", items: [
-      { label: "Tout actualiser", hint: keyHint("update"), run: () => $("#btn-update").click() },
-      { label: "Actualiser ce flux", run: () => $("#btn-refreshone").click() },
+    { label: t("menuFeeds"), items: [
+      { label: t("cmdUpdate"), hint: keyHint("update"), run: () => $("#btn-update").click() },
+      { label: t("cmdRefreshOne"), run: () => $("#btn-refreshone").click() },
       "-",
-      { label: "Propriétés du flux…", disabled: !currentFeedId(),
+      { label: t("menuFeedProps"), disabled: !currentFeedId(),
         run: () => openFeedSettings(currentFeedId()) },
     ]},
-    { label: "Articles", items: [
-      { label: "Tout marquer comme lu", hint: keyHint("markAllRead"), run: () => $("#btn-listmarkall").click() },
-      { label: "Marquer la sélection comme lue", hint: keyHint("toggleRead"), run: () => $("#btn-toggleread").click() },
-      { label: "Mettre la sélection en favoris", hint: keyHint("star"), run: () => $("#btn-star").click() },
-      { label: "Étiquettes", hint: keyHint("labels"), items: () => labelMenuItems() },
+    { label: t("menuArticles"), items: [
+      { label: t("cmdMarkAllRead"), hint: keyHint("markAllRead"), run: () => $("#btn-listmarkall").click() },
+      { label: t("menuMarkSelRead"), hint: keyHint("toggleRead"), run: () => $("#btn-toggleread").click() },
+      { label: t("menuStarSel"), hint: keyHint("star"), run: () => $("#btn-star").click() },
+      { label: t("cmdLabels"), hint: keyHint("labels"), items: () => labelMenuItems() },
       "-",
-      { label: "Tout sélectionner", hint: keyHint("selectAll"), run: selectAllVisible },
-      { label: "Supprimer la sélection", hint: keyHint("delete"), danger: true, run: () => $("#btn-delete").click() },
-      { label: "Annuler", hint: keyHint("undo"), disabled: !undoStack.length, run: undo },
+      { label: t("ctxSelectAll"), hint: keyHint("selectAll"), run: selectAllVisible },
+      { label: t("menuDeleteSel"), hint: keyHint("delete"), danger: true, run: () => $("#btn-delete").click() },
+      { label: t("menuUndo"), hint: keyHint("undo"), disabled: !undoStack.length, run: undo },
     ]},
-    { label: "Outils", items: [
-      { label: "Paramètres…", hint: keyHint("settings"), run: () => openSettings() },
-      { label: "Filtres…", run: () => openSettings("filters") },
-      { label: "Étiquettes…", run: () => openSettings("labels") },
+    { label: t("menuTools"), items: [
+      { label: t("ctxSettingsEllipsis"), hint: keyHint("settings"), run: () => openSettings() },
+      { label: t("menuFilters"), run: () => openSettings("filters") },
+      { label: t("menuLabels"), run: () => openSettings("labels") },
       "-",
-      { label: "Nettoyer maintenant", run: () => runCleanupNow() },
-      { label: "Vider la corbeille…", danger: true, run: () => emptyTrash() },
+      { label: t("menuCleanNow"), run: () => runCleanupNow() },
+      { label: t("ctxEmptyTrash"), danger: true, run: () => emptyTrash() },
     ]},
-    { label: "Aide", items: [
-      { label: "Raccourcis clavier", run: () => openSettings("shortcuts") },
-      { label: "À propos", run: () => openSettings("about") },
+    { label: t("menuHelp"), items: [
+      { label: t("menuShortcuts"), run: () => openSettings("shortcuts") },
+      { label: t("menuAbout"), run: () => openSettings("about") },
     ]},
     "-",
-    { label: "Masquer dans la zone de notification", run: () => getCurrentWindow().hide() },
-    { label: "Quitter", hint: keyHint("quit"), run: () => invoke("quit_app") },
+    { label: t("menuHideToTray"), run: () => getCurrentWindow().hide() },
+    { label: t("menuQuit"), hint: keyHint("quit"), run: () => invoke("quit_app") },
   ];
 }
 
@@ -2209,15 +3249,15 @@ async function backupDatabase() {
   let path;
   try {
     path = await dialog.save({
-      title: "Sauvegarder",
+      title: t("backupTitle"),
       defaultPath: `z-rss-${new Date().toISOString().slice(0, 10)}.db`,
-      filters: [{ name: "Base de données SQLite", extensions: ["db"] }],
+      filters: [{ name: t("filterSqlite"), extensions: ["db"] }],
     });
-  } catch (e) { return toast("Impossible d'ouvrir la boîte d'enregistrement : " + e); }
+  } catch (e) { return toast(t("couldNotOpenSaveDialog", e)); }
   if (!path) return;
   try {
     const bytes = await invoke("backup_db", { path });
-    toast(`Sauvegardé (${fmtBytes(bytes)})`);
+    toast(t("backedUp", fmtBytes(bytes)));
   } catch (e) { toast(String(e)); }
 }
 
@@ -2225,29 +3265,27 @@ async function runCleanupNow() {
   try {
     const r = await invoke("run_cleanup", { feedId: null });
     const n = r.by_read + r.by_age + r.by_count;
-    toast(n
-      ? `${n} article${n === 1 ? "" : "s"} déplacé${n === 1 ? "" : "s"} dans la corbeille`
-      : "Rien à nettoyer");
+    toast(n ? t("cleanedToTrash", n) : t("nothingToClean"));
     if (n) { await loadTree(); await loadList(); await refreshStatus(); }
   } catch (e) { toast(String(e)); }
 }
 
 async function emptyTrash() {
   const stats = await invoke("db_stats").catch(() => null);
-  if (!stats?.deleted) return toast("La corbeille est déjà vide");
+  if (!stats?.deleted) return toast(t("trashAlreadyEmpty"));
   const ok = await ask({
-    title: `Supprimer définitivement ${stats.deleted} article${stats.deleted === 1 ? "" : "s"} ?`,
-    placeholder: null, confirmLabel: "Supprimer", danger: true,
+    title: t("confirmEmptyTrash", stats.deleted),
+    placeholder: null, confirmLabel: t("delete"), danger: true,
   });
   if (!ok) return;
   const r = await invoke("purge_deleted", { olderThanDays: null });
-  toast(`${r.purged} article${r.purged === 1 ? "" : "s"} supprimé${r.purged === 1 ? "" : "s"}`);
+  toast(t("purgedArticles", r.purged));
   await loadTree(); await loadList(); await refreshStatus();
 }
 
 function fmtBytes(n) {
-  if (!n) return "0 o";
-  const u = ["o", "Ko", "Mo", "Go"];
+  const u = t("bytesUnits");
+  if (!n) return `0 ${u[0]}`;
   const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
   return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
 }
@@ -2261,6 +3299,7 @@ function fmtBytes(n) {
 /// Everything the settings window reads and writes, with its default. Keeping
 /// the list here means adding an option is one line plus a control.
 const SETTING_DEFAULTS = {
+  "ui.lang": "en",
   "update.interval_minutes": "15",
   "update.on_startup": "1",
   "reading.mark_read_on_open": "1",
@@ -2314,10 +3353,10 @@ async function openSettings(page = "general") {
   const back = document.createElement("div");
   back.className = "sheet-back";
   back.innerHTML = `
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="Paramètres">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(t("settingsTitle"))}">
       <div class="sheet-top">
-        <span>Paramètres</span><span class="grow"></span>
-        <button class="ibtn" data-close aria-label="Fermer">
+        <span>${esc(t("settingsTitle"))}</span><span class="grow"></span>
+        <button class="ibtn" data-close aria-label="${esc(t("close"))}">
           ${CLOSE_ICON}
         </button>
       </div>
@@ -2327,23 +3366,23 @@ async function openSettings(page = "general") {
       </div>
       <div class="sheet-foot">
         <span class="grow"></span>
-        <button class="pill" data-close>Annuler</button>
-        <button class="primary" data-save>Enregistrer</button>
+        <button class="pill" data-close>${esc(t("cancel"))}</button>
+        <button class="primary" data-save>${esc(t("save"))}</button>
       </div>
     </div>`;
   document.body.append(back);
   sheetEl = back;
 
   const PAGES = [
-    ["general", "Général"],
-    ["appearance", "Apparence"],
-    ["toolbars", "Barres d'outils"],
-    ["reading", "Lecture"],
-    ["labels", "Étiquettes"],
-    ["filters", "Filtres"],
-    ["cleanup", "Stockage et nettoyage"],
-    ["shortcuts", "Raccourcis"],
-    ["about", "À propos"],
+    ["general", t("navGeneral")],
+    ["appearance", t("navAppearance")],
+    ["toolbars", t("navToolbars")],
+    ["reading", t("navReading")],
+    ["labels", t("navLabels")],
+    ["filters", t("navFilters")],
+    ["cleanup", t("navCleanup")],
+    ["shortcuts", t("navShortcuts")],
+    ["about", t("navAbout")],
   ];
   const nav = back.querySelector(".sheet-nav");
   nav.innerHTML = PAGES.map(([k, n]) =>
@@ -2379,9 +3418,12 @@ async function openSettings(page = "general") {
       await invoke("set_close_to_tray", { on: toSave["startup.close_to_tray"] === "1" })
         .catch(() => {});
       applyTrayBehaviour(toSave);
+      const langChanged = (toSave["ui.lang"] === "fr" ? "fr" : "en") !== currentLang;
+      applyLanguage(toSave["ui.lang"] || "en");
       closeSheet();
-      toast("Paramètres enregistrés");
+      toast(t("settingsSaved"));
       await loadTree(); await loadList();
+      if (langChanged && state.selected) openArticle(state.selected, { keepSelection: true });
       refreshStatus().catch(() => {}); // also redraws the tray's count
     } catch (e) { toast(String(e)); }
   };
@@ -2407,244 +3449,253 @@ async function settingsPage(k, v) {
   const on = (key) => v[key] === "1";
 
   if (k === "general") return `
-    <div class="grp">ACTUALISATION</div>
+    <div class="grp">${esc(t("grpLanguage"))}</div>
     <div class="fld">
-      <label for="s-iv">Vérifier les flux toutes les</label>
+      <label for="s-lang">${esc(t("interfaceLanguage"))}</label>
+      <select id="s-lang" data-sel="ui.lang">
+        <option value="en"${v["ui.lang"] !== "fr" ? " selected" : ""}>English</option>
+        <option value="fr"${v["ui.lang"] === "fr" ? " selected" : ""}>Français</option>
+      </select>
+    </div>
+
+    <div class="grp">${esc(t("grpUpdates"))}</div>
+    <div class="fld">
+      <label for="s-iv">${esc(t("checkFeedsEvery"))}</label>
       <input id="s-iv" type="number" min="1" max="1440" value="${esc(v["update.interval_minutes"])}" data-num="update.interval_minutes">
-      <span class="note">minutes</span>
+      <span class="note">${esc(t("minutes"))}</span>
     </div>
     <div class="fld">
-      <label>Actualiser au démarrage</label>
+      <label>${esc(t("updateOnStartup"))}</label>
       ${sw("update.on_startup", on("update.on_startup"))}
     </div>
 
-    <div class="grp">DÉMARRAGE</div>
+    <div class="grp">${esc(t("grpStartup"))}</div>
     <div class="fld">
-      <label>Lancer Z-RSS à l'ouverture de session</label>
+      <label>${esc(t("launchAtLogin"))}</label>
       <span class="sw" role="switch" tabindex="0" aria-checked="${v._autostart === "1"}" data-sw="_autostart"><i></i></span>
     </div>
     <div class="fld">
-      <label>Démarrer réduit</label>
+      <label>${esc(t("startMinimized"))}</label>
       ${sw("startup.minimized", on("startup.minimized"))}
     </div>
     <div class="fld">
-      <label>Fermer la fenêtre la masque dans la zone de notification</label>
+      <label>${esc(t("closeToTray"))}</label>
       ${sw("startup.close_to_tray", on("startup.close_to_tray"))}
     </div>
     <div class="fld">
-      <label>Réduire la fenêtre la masque dans la zone de notification</label>
+      <label>${esc(t("minimizeToTray"))}</label>
       ${sw("startup.minimize_to_tray", on("startup.minimize_to_tray"))}
     </div>
     <div class="fld">
-      <label>Afficher le nombre de non lus sur l'icône de notification</label>
+      <label>${esc(t("showUnreadBadge"))}</label>
       ${sw("tray.show_unread", on("tray.show_unread"))}
     </div>
 
-    <div class="grp">ABONNEMENTS</div>
+    <div class="grp">${esc(t("grpSubscriptions"))}</div>
     <div class="fld">
-      <label>Importer un fichier OPML ou une base QuiteRSS</label>
-      <button class="pill" data-act="import">Importer…</button>
+      <label>${esc(t("importLabel"))}</label>
+      <button class="pill" data-act="import">${esc(t("importBtn"))}</button>
     </div>
     <div class="fld">
-      <label>Exporter en OPML</label>
-      <button class="pill" data-act="export">Exporter…</button>
+      <label>${esc(t("exportLabel"))}</label>
+      <button class="pill" data-act="export">${esc(t("exportBtn"))}</button>
     </div>`;
 
   if (k === "appearance") return `
-    <div class="grp">AFFICHAGE</div>
+    <div class="grp">${esc(t("grpDisplay"))}</div>
     <div class="fld">
-      <label>Panneau des catégories</label>
+      <label>${esc(t("menuCategoriesPane"))}</label>
       ${sw("_cats", $("#cats-head").getAttribute("aria-expanded") === "true")}
     </div>
 
-    <div class="grp">INTERFACE</div>
+    <div class="grp">${esc(t("grpInterface"))}</div>
     <div class="fld">
-      <label>Taille du texte</label>
+      <label>${esc(t("textSize"))}</label>
       <span class="grow1"></span>
-      <button class="mini" data-uiact="smaller" title="Plus petit (${esc(keyHint("uiSmaller") || "")})">A&#8722;</button>
+      <button class="mini" data-uiact="smaller" title="${esc(t("menuSmaller"))} (${esc(keyHint("uiSmaller") || "")})">A&#8722;</button>
       <span class="textsize" data-uifont>${Math.round(uiFont() * 100)}%</span>
-      <button class="mini" data-uiact="bigger" title="Plus grand (${esc(keyHint("uiBigger") || "")})">A+</button>
-      <button class="pill" data-uiact="reset">Réinitialiser</button>
+      <button class="mini" data-uiact="bigger" title="${esc(t("menuBigger"))} (${esc(keyHint("uiBigger") || "")})">A+</button>
+      <button class="pill" data-uiact="reset">${esc(t("reset"))}</button>
     </div>
-    <div class="fld"><span class="note">Flux, liste des articles, barres d'outils, menus et boîtes de dialogue. Enregistré sur cet ordinateur.</span></div>
+    <div class="fld"><span class="note">${esc(t("uiSizeNote"))}</span></div>
 
-    <div class="grp">VOLET DE LECTURE</div>
+    <div class="grp">${esc(t("grpReadingPane"))}</div>
     <div class="fld">
-      <label>Taille du texte des articles</label>
+      <label>${esc(t("articleTextSize"))}</label>
       <span class="grow1"></span>
-      <button class="mini" data-textact="smaller" title="Plus petit (${esc(keyHint("textSmaller") || "")})">A&#8722;</button>
+      <button class="mini" data-textact="smaller" title="${esc(t("menuSmaller"))} (${esc(keyHint("textSmaller") || "")})">A&#8722;</button>
       <span class="textsize" data-textsize>${Math.round(textScale() * 100)}%</span>
-      <button class="mini" data-textact="bigger" title="Plus grand (${esc(keyHint("textBigger") || "")})">A+</button>
-      <button class="pill" data-textact="reset">Réinitialiser</button>
+      <button class="mini" data-textact="bigger" title="${esc(t("menuBigger"))} (${esc(keyHint("textBigger") || "")})">A+</button>
+      <button class="pill" data-textact="reset">${esc(t("reset"))}</button>
     </div>
-    <div class="fld"><span class="note">Enregistré sur cet ordinateur. Ctrl + molette au-dessus d'un article fonctionne aussi.</span></div>`;
+    <div class="fld"><span class="note">${esc(t("articleSizeNote"))}</span></div>`;
 
   if (k === "toolbars") {
     const cfg = toolbarConfig();
-    const STYLES = [["icon", "Icônes"], ["icontext", "Icônes et texte"], ["text", "Texte uniquement"]];
+    const STYLES = [["icon", t("styleIcons")], ["icontext", t("styleIconText")], ["text", t("styleText")]];
     return Object.entries(TOOLBARS).map(([key, spec]) => {
       const c = cfg[key];
       const chosen = c.items;
       const rest = ALL_COMMANDS.filter((x) => !chosen.includes(x));
       const locked = (item) => item === "appmenu" && key === "main";
       return `
-      <div class="grp">BARRE ${spec.name.toUpperCase()}</div>
+      <div class="grp">${esc(t("tbBarHeader", t(spec.nameKey)))}</div>
       <div class="fld">
-        <label>Afficher cette barre d'outils</label>
+        <label>${esc(t("showThisToolbar"))}</label>
         <span class="sw" role="switch" tabindex="0" aria-checked="${c.show}" data-tbshow="${key}"><i></i></span>
       </div>
       <div class="fld">
-        <label>Boutons</label>
+        <label>${esc(t("buttonsLabel"))}</label>
         <select data-tbstyle="${key}">
           ${STYLES.map(([v, n]) =>
-            `<option value="${v}"${c.style === v ? " selected" : ""}>${n}</option>`).join("")}
+            `<option value="${v}"${c.style === v ? " selected" : ""}>${esc(n)}</option>`).join("")}
         </select>
       </div>
       <div class="tb-list">
         ${chosen.map((item, i) => `
           <div class="tb-item">
             <span class="en">${item.startsWith("sep")
-              ? '<span class="dim">— séparateur —</span>'
-              : esc(COMMANDS[item]?.name || item)}</span>
-            <button class="mini" data-tbmove="${key}:${i}:-1" title="Monter" ${i === 0 ? "disabled" : ""}>&#9650;</button>
-            <button class="mini" data-tbmove="${key}:${i}:1" title="Descendre" ${i === chosen.length - 1 ? "disabled" : ""}>&#9660;</button>
-            <button class="mini danger" data-tbdrop="${key}:${i}" title="${locked(item) ? "Le menu doit rester accessible" : "Retirer"}" ${locked(item) ? "disabled" : ""}>&#215;</button>
+              ? `<span class="dim">${esc(t("separatorItem"))}</span>`
+              : esc(COMMANDS[item] ? t(COMMANDS[item].nameKey) : item)}</span>
+            <button class="mini" data-tbmove="${key}:${i}:-1" title="${esc(t("moveUp"))}" ${i === 0 ? "disabled" : ""}>&#9650;</button>
+            <button class="mini" data-tbmove="${key}:${i}:1" title="${esc(t("moveDown"))}" ${i === chosen.length - 1 ? "disabled" : ""}>&#9660;</button>
+            <button class="mini danger" data-tbdrop="${key}:${i}" title="${esc(locked(item) ? t("menuMustStay") : t("remove"))}" ${locked(item) ? "disabled" : ""}>&#215;</button>
           </div>`).join("")}
       </div>
       <div class="fld">
-        <label>Ajouter</label>
+        <label>${esc(t("add"))}</label>
         <select data-tbadd="${key}">
-          <option value="">Choisir un bouton…</option>
-          ${optionsHtml(rest, null, (x) => COMMANDS[x].name)}
-          <option value="sep">— séparateur —</option>
+          <option value="">${esc(t("chooseButton"))}</option>
+          ${optionsHtml(rest, null, (x) => t(COMMANDS[x].nameKey))}
+          <option value="sep">${esc(t("separatorItem"))}</option>
         </select>
-        <button class="pill" data-tbreset="${key}">Réinitialiser</button>
+        <button class="pill" data-tbreset="${key}">${esc(t("reset"))}</button>
       </div>`;
     }).join("") + `
-      <div class="fld"><span class="note">Enregistré sur cet ordinateur. Chaque bouton peut être placé sur n'importe quelle barre.</span></div>`;
+      <div class="fld"><span class="note">${esc(t("toolbarNote"))}</span></div>`;
   }
 
   if (k === "labels") {
     const rows = await invoke("labels").catch(() => []);
     return `
-    <div class="grp">ÉTIQUETTES</div>
+    <div class="grp">${esc(t("labelsUpper"))}</div>
 
     ${rows.length ? rows.map((l, i) => `
       <div class="erow">
         <span class="swatch" data-bg="${esc(l.color_bg || "var(--ink-4)")}"></span>
         <span class="en">${esc(l.name)}</span>
-        <span class="sub2">${l.count} article${l.count === 1 ? "" : "s"}</span>
-        <button class="mini" data-lmove="${l.id}:-1" title="Monter" ${i === 0 ? "disabled" : ""}>&#9650;</button>
-        <button class="mini" data-lmove="${l.id}:1" title="Descendre" ${i === rows.length - 1 ? "disabled" : ""}>&#9660;</button>
-        <button class="mini" data-ledit="${l.id}" title="Modifier">&#9998;</button>
-        <button class="mini danger" data-ldel="${l.id}" title="Supprimer">&#215;</button>
+        <span class="sub2">${esc(t("articleCount", l.count))}</span>
+        <button class="mini" data-lmove="${l.id}:-1" title="${esc(t("moveUp"))}" ${i === 0 ? "disabled" : ""}>&#9650;</button>
+        <button class="mini" data-lmove="${l.id}:1" title="${esc(t("moveDown"))}" ${i === rows.length - 1 ? "disabled" : ""}>&#9660;</button>
+        <button class="mini" data-ledit="${l.id}" title="${esc(t("edit"))}">&#9998;</button>
+        <button class="mini danger" data-ldel="${l.id}" title="${esc(t("delete"))}">&#215;</button>
       </div>`).join("")
-      : '<div class="note pad">Aucune étiquette pour l\'instant.</div>'}
-    <div class="fld"><button class="pill" data-lnew>Nouvelle étiquette…</button></div>`;
+      : `<div class="note pad">${esc(t("noLabelsYet"))}</div>`}
+    <div class="fld"><button class="pill" data-lnew>${esc(t("newLabelEllipsis"))}</button></div>`;
   }
 
   if (k === "filters") {
     const rows = await invoke("filters").catch(() => []);
-    const MODE = ["chaque article", "toutes les conditions", "n'importe quelle condition"];
+    const MODE = [t("filterModeEvery"), t("filterModeAll"), t("filterModeAny")];
     return `
-    <div class="grp">FILTRES</div>
-    <div class="fld"><span class="note">Appliqués aux nouveaux articles dans cet ordre.</span></div>
+    <div class="grp">${esc(t("navFilters").toUpperCase())}</div>
+    <div class="fld"><span class="note">${esc(t("filtersOrderNote"))}</span></div>
     ${rows.length ? rows.map((f, i) => `
       <div class="erow${f.enabled ? "" : " off"}">
         <span class="sw" role="switch" tabindex="0" aria-checked="${f.enabled}" data-fen="${f.id}"><i></i></span>
-        <span class="en">${esc(f.name)}${f.broken ? ' <span class="warn">expression régulière invalide</span>' : ""}</span>
-        <span class="sub2">${MODE[f.mode] || "?"} &middot; ${f.conditions.length} condition${f.conditions.length === 1 ? "" : "s"}</span>
-        <button class="mini" data-fmove="${f.id}:-1" title="Monter" ${i === 0 ? "disabled" : ""}>&#9650;</button>
-        <button class="mini" data-fmove="${f.id}:1" title="Descendre" ${i === rows.length - 1 ? "disabled" : ""}>&#9660;</button>
-        <button class="mini" data-fedit="${f.id}" title="Modifier">&#9998;</button>
-        <button class="mini danger" data-fdel="${f.id}" title="Supprimer">&#215;</button>
+        <span class="en">${esc(f.name)}${f.broken ? ` <span class="warn">${esc(t("invalidRegex"))}</span>` : ""}</span>
+        <span class="sub2">${esc(MODE[f.mode] || "?")} &middot; ${esc(t("conditionCount", f.conditions.length))}</span>
+        <button class="mini" data-fmove="${f.id}:-1" title="${esc(t("moveUp"))}" ${i === 0 ? "disabled" : ""}>&#9650;</button>
+        <button class="mini" data-fmove="${f.id}:1" title="${esc(t("moveDown"))}" ${i === rows.length - 1 ? "disabled" : ""}>&#9660;</button>
+        <button class="mini" data-fedit="${f.id}" title="${esc(t("edit"))}">&#9998;</button>
+        <button class="mini danger" data-fdel="${f.id}" title="${esc(t("delete"))}">&#215;</button>
       </div>`).join("")
-      : '<div class="note pad">Aucun filtre pour l\'instant.</div>'}
+      : `<div class="note pad">${esc(t("noFiltersYet"))}</div>`}
     <div class="fld">
-      <button class="pill" data-fnew>Nouveau filtre…</button>
-      <button class="pill" data-fapply${rows.length ? "" : " disabled"}>Exécuter sur l'existant…</button>
+      <button class="pill" data-fnew>${esc(t("newFilterEllipsis"))}</button>
+      <button class="pill" data-fapply${rows.length ? "" : " disabled"}>${esc(t("runOnExisting"))}</button>
     </div>`;
   }
 
   if (k === "reading") return `
-    <div class="grp">PANNEAU DES FLUX</div>
+    <div class="grp">${esc(t("grpFeedsPane"))}</div>
     <div class="fld">
-      <label>Un double-clic sur un dossier</label>
-      ${segPick("feeds.folder_dblclick", v["feeds.folder_dblclick"], [["rename", "Le renomme"], ["toggle", "L'ouvre ou le ferme"]])}
+      <label>${esc(t("folderDblClick"))}</label>
+      ${segPick("feeds.folder_dblclick", v["feeds.folder_dblclick"], [["rename", t("folderDblRename")], ["toggle", t("folderDblToggle")]])}
     </div>
 
-    <div class="grp">VOLET DE LECTURE</div>
+    <div class="grp">${esc(t("grpReadingPane"))}</div>
     <div class="fld">
-      <label>Afficher uniquement le résumé pour les nouveaux flux</label>
+      <label>${esc(t("defaultSummaryOnly"))}</label>
       ${sw("reading.default_description_only", on("reading.default_description_only"))}
     </div>
     <div class="fld">
-      <label>Marquer comme lu à l'ouverture</label>
+      <label>${esc(t("markReadOnOpen"))}</label>
       ${sw("reading.mark_read_on_open", on("reading.mark_read_on_open"))}
     </div>
     <div class="fld">
-      <label>Entrée ouvre dans le navigateur</label>
+      <label>${esc(t("enterOpensBrowser"))}</label>
       ${sw("reading.enter_opens_browser", on("reading.enter_opens_browser"))}
     </div>
     <div class="fld">
-      <span class="note">Chaque flux peut remplacer ces réglages dans ses propriétés.</span>
+      <span class="note">${esc(t("feedOverrideNote"))}</span>
     </div>`;
 
   if (k === "cleanup") {
     const st = await invoke("db_stats").catch(() => null);
     return `
-    <div class="grp">RÈGLES DE RÉTENTION PAR DÉFAUT</div>
-    <div class="fld"><span class="note">Utilisées par les flux sans règles propres. Exécutées toutes les heures avec effacement définitif des articles lus au-delà de 14 jours et optimisation mémoire/SQLite automatique.</span></div>
+    <div class="grp">${esc(t("grpRetention"))}</div>
+    <div class="fld"><span class="note">${esc(t("retentionNote"))}</span></div>
     <div class="fld">
-      <label>Supprimer une fois lu</label>
+      <label>${esc(t("deleteWhenRead"))}</label>
       ${sw("cleanup.delete_read", on("cleanup.delete_read"))}
     </div>
     <div class="fld">
-      <label for="s-age">Supprimer au-delà de</label>
-      <input id="s-age" type="number" min="0" max="3650" placeholder="jamais" value="${esc(v["cleanup.max_age_days"])}" data-num="cleanup.max_age_days">
-      <span class="note">jours &mdash; vide pour jamais</span>
+      <label for="s-age">${esc(t("deleteOlderThan"))}</label>
+      <input id="s-age" type="number" min="0" max="3650" placeholder="${esc(t("neverPlaceholder"))}" value="${esc(v["cleanup.max_age_days"])}" data-num="cleanup.max_age_days">
+      <span class="note">${esc(t("daysEmptyNever"))}</span>
     </div>
     <div class="fld">
-      <label for="s-keep">Conserver au maximum</label>
-      <input id="s-keep" type="number" min="0" max="100000" placeholder="tous" value="${esc(v["cleanup.max_to_keep"])}" data-num="cleanup.max_to_keep">
-      <span class="note">par flux &mdash; vide pour tous</span>
+      <label for="s-keep">${esc(t("keepAtMost"))}</label>
+      <input id="s-keep" type="number" min="0" max="100000" placeholder="${esc(t("allPlaceholder"))}" value="${esc(v["cleanup.max_to_keep"])}" data-num="cleanup.max_to_keep">
+      <span class="note">${esc(t("perFeedEmptyAll"))}</span>
     </div>
 
-    <div class="grp">NE JAMAIS SUPPRIMER</div>
-    <div class="fld sub"><label>Articles non lus</label>${sw("cleanup.never_delete_unread", on("cleanup.never_delete_unread"))}</div>
-    <div class="fld sub"><label>Articles favoris</label>${sw("cleanup.never_delete_starred", on("cleanup.never_delete_starred"))}</div>
-    <div class="fld sub"><label>Articles étiquetés</label>${sw("cleanup.never_delete_labeled", on("cleanup.never_delete_labeled"))}</div>
+    <div class="grp">${esc(t("grpNeverDelete"))}</div>
+    <div class="fld sub"><label>${esc(t("neverDeleteUnread"))}</label>${sw("cleanup.never_delete_unread", on("cleanup.never_delete_unread"))}</div>
+    <div class="fld sub"><label>${esc(t("neverDeleteStarred"))}</label>${sw("cleanup.never_delete_starred", on("cleanup.never_delete_starred"))}</div>
+    <div class="fld sub"><label>${esc(t("neverDeleteLabeled"))}</label>${sw("cleanup.never_delete_labeled", on("cleanup.never_delete_labeled"))}</div>
 
-    <div class="grp">BASE DE DONNÉES</div>
+    <div class="grp">${esc(t("grpDatabase"))}</div>
     ${st ? `
-    <div class="stat"><span>Taille du fichier</span><span class="v">${fmtBytes(st.bytes)}</span></div>
-    <div class="stat"><span>Flux</span><span class="v">${st.feeds}</span></div>
-    <div class="stat"><span>Articles</span><span class="v">${st.articles.toLocaleString("fr-FR")} (${st.unread.toLocaleString("fr-FR")} non lus, ${st.starred} favoris)</span></div>
-    <div class="stat"><span>Dans la corbeille</span><span class="v">${st.deleted.toLocaleString("fr-FR")}</span></div>
-    <div class="stat"><span>Articles mis en cache</span><span class="v">${st.with_cached_article.toLocaleString("fr-FR")} articles</span></div>
-    <div class="stat"><span>Article le plus ancien</span><span class="v">${st.oldest ? new Date(st.oldest).toLocaleDateString("fr-FR") : "&mdash;"}</span></div>
-    <div class="stat"><span>Dernière sauvegarde OPML auto (tous les 3 jours)</span><span class="v">${v["backup.last_opml_at"] ? new Date(v["backup.last_opml_at"]).toLocaleString("fr-FR") : "en attente"}</span></div>` : ""}
+    <div class="stat"><span>${esc(t("statFileSize"))}</span><span class="v">${fmtBytes(st.bytes)}</span></div>
+    <div class="stat"><span>${esc(t("statFeeds"))}</span><span class="v">${st.feeds}</span></div>
+    <div class="stat"><span>${esc(t("statArticles"))}</span><span class="v">${esc(t("statArticlesVal", st.articles.toLocaleString(loc()), st.unread.toLocaleString(loc()), st.starred))}</span></div>
+    <div class="stat"><span>${esc(t("statInTrash"))}</span><span class="v">${st.deleted.toLocaleString(loc())}</span></div>
+    <div class="stat"><span>${esc(t("statCached"))}</span><span class="v">${esc(t("articleCount", st.with_cached_article.toLocaleString(loc())))}</span></div>
+    <div class="stat"><span>${esc(t("statOldest"))}</span><span class="v">${st.oldest ? new Date(st.oldest).toLocaleDateString(loc()) : "&mdash;"}</span></div>
+    <div class="stat"><span>${esc(t("statLastBackup"))}</span><span class="v">${v["backup.last_opml_at"] ? new Date(v["backup.last_opml_at"]).toLocaleString(loc()) : esc(t("backupPending"))}</span></div>` : ""}
 
     <div class="danger-zone">
       <div class="fld">
-        <label>Nettoyer maintenant</label>
-        <button class="pill" data-act="cleanup">Nettoyer</button>
+        <label>${esc(t("actCleanNow"))}</label>
+        <button class="pill" data-act="cleanup">${esc(t("actCleanBtn"))}</button>
       </div>
       <div class="fld">
-        <label>Supprimer le texte mis en cache</label>
-        <button class="pill" data-act="clearcache">Vider le cache</button>
+        <label>${esc(t("actClearCache"))}</label>
+        <button class="pill" data-act="clearcache">${esc(t("actClearCacheBtn"))}</button>
       </div>
       <div class="fld">
-        <label>Vider la corbeille <span class="note">&mdash; définitif</span></label>
-        <button class="pill" data-act="purge">Vider</button>
+        <label>${esc(t("actEmptyTrash"))} <span class="note">${esc(t("permanentNote"))}</span></label>
+        <button class="pill" data-act="purge">${esc(t("actEmptyBtn"))}</button>
       </div>
       <div class="fld">
-        <label>Compacter la base <span class="note">&mdash; lent sur un gros fichier</span></label>
-        <button class="pill" data-act="vacuum">Compacter</button>
+        <label>${esc(t("actCompact"))} <span class="note">${esc(t("compactSlowNote"))}</span></label>
+        <button class="pill" data-act="vacuum">${esc(t("actCompactBtn"))}</button>
       </div>
       <div class="fld">
-        <label>Sauvegarder</label>
-        <button class="pill" data-act="backup">Sauvegarder…</button>
+        <label>${esc(t("actBackup"))}</label>
+        <button class="pill" data-act="backup">${esc(t("actBackupBtn"))}</button>
       </div>
     </div>`;
   }
@@ -2652,30 +3703,29 @@ async function settingsPage(k, v) {
   if (k === "shortcuts") {
     const map = keymap();
     const rows = (ids) => ids.map((id) => {
-      const [, label, def] = KEY_ACTIONS.find((a) => a[0] === id);
+      const [, labelKey, def] = KEY_ACTIONS.find((a) => a[0] === id);
       const cur = map[id];
-      return `<span>${esc(label)}</span>
-        <button class="keybtn" data-rebind="${id}" title="Modifier">${cur ? `<kbd>${esc(keyLabel(cur))}</kbd>` : '<span class="faint">aucun</span>'}</button>
+      return `<span>${esc(t(labelKey))}</span>
+        <button class="keybtn" data-rebind="${id}" title="${esc(t("edit"))}">${cur ? `<kbd>${esc(keyLabel(cur))}</kbd>` : `<span class="faint">${esc(t("noneKey"))}</span>`}</button>
         ${cur !== def
-          ? `<button class="mini" data-keyreset="${id}" title="Revenir à ${esc(keyLabel(def))}">&#8634;</button>`
+          ? `<button class="mini" data-keyreset="${id}" title="${esc(t("revertTo", keyLabel(def)))}">&#8634;</button>`
           : "<span></span>"}`;
     }).join("");
-    return KEY_GROUPS.map(([g, ids]) => `
-      <div class="grp">${g}</div>
+    return KEY_GROUPS.map(([gKey, ids]) => `
+      <div class="grp">${esc(t(gKey))}</div>
       <div class="keyedit">${rows(ids)}</div>`).join("") + `
-      <div class="grp">FIXES</div>
+      <div class="grp">${esc(t("grpFixedShortcuts"))}</div>
       <div class="keys">
-        <kbd>Entrée</kbd><span>Ouvrir dans le navigateur</span>
-        <kbd>Échap</kbd><span>Effacer la sélection</span>
-        <kbd>Ctrl clic</kbd><span>Ajouter ou retirer un élément</span>
-        <kbd>Shift clic</kbd><span>Sélectionner une plage</span>
-        <kbd>&#8593; &#8595;</kbd><span>Se déplacer dans les dossiers, flux et articles</span>
-        <kbd>&#8592; &#8594;</kbd><span>Ouvrir/fermer un dossier ou passer aux articles</span>
+        <kbd>Enter</kbd><span>${esc(t("scEnter"))}</span>
+        <kbd>Esc</kbd><span>${esc(t("scEsc"))}</span>
+        <kbd>Ctrl click</kbd><span>${esc(t("scCtrlClick"))}</span>
+        <kbd>Shift click</kbd><span>${esc(t("scShiftClick"))}</span>
+        <kbd>&#8593; &#8595;</kbd><span>${esc(t("scArrowsUD"))}</span>
+        <kbd>&#8592; &#8594;</kbd><span>${esc(t("scArrowsLR"))}</span>
       </div>
       <div class="fld">
-        <span class="note grow1">Cliquez sur un raccourci, puis appuyez sur la nouvelle touche. Retour arrière le supprime, Échap annule.
-          Enregistré sur cet ordinateur.</span>
-        <button class="pill" data-keyresetall>Tout réinitialiser</button>
+        <span class="note grow1">${esc(t("scHint"))}</span>
+        <button class="pill" data-keyresetall>${esc(t("resetAll"))}</button>
       </div>`;
   }
 
@@ -2683,9 +3733,9 @@ async function settingsPage(k, v) {
     <div class="aboutbox">
       <img class="applogo" src="logo.png" alt="" width="56" height="56">
       <div class="appname">Z-RSS</div>
-      <div class="note mt5" data-version>Version ${esc(displayVersion())}</div>
+      <div class="note mt5" data-version>${esc(t("aboutVersion", displayVersion()))}</div>
     </div>
-    <div class="note about">Licence Apache-2.0. Fork français de SnapRSS.</div>`;
+    <div class="note about">${esc(t("aboutLicense"))}</div>`;
 }
 
 /// Wire the controls on whichever page is showing. Called on every render
@@ -2709,7 +3759,7 @@ function wireSheet(host, pending, render) {
             el.setAttribute("aria-checked", String(actual));
             // Kept, or the switch showed the old state after changing page.
             pending._autostart = actual ? "1" : "0";
-            if (actual !== now) toast("Le système a refusé de modifier l'entrée de démarrage");
+            if (actual !== now) toast(t("autostartRefused"));
           })
           .catch((e) => { el.setAttribute("aria-checked", String(!now)); toast(String(e)); });
       } else {
@@ -2734,12 +3784,16 @@ function wireSheet(host, pending, render) {
     el.oninput = () => { pending[el.dataset.num] = el.value.trim(); };
   });
 
+  host.querySelectorAll("[data-sel]").forEach((el) => {
+    el.onchange = () => { pending[el.dataset.sel] = el.value; };
+  });
+
   host.querySelectorAll("[data-rebind]").forEach((b) => {
     b.onclick = () => {
       const id = b.dataset.rebind;
       host.querySelectorAll("[data-rebind]").forEach((o) => o.removeAttribute("aria-pressed"));
       b.setAttribute("aria-pressed", "true");
-      b.innerHTML = '<span class="faint">Appuyez sur une touche…</span>';
+      b.innerHTML = `<span class="faint">${esc(t("pressAKey"))}</span>`;
       keyCapture = (e) => {
         // Settings went away some other way: stop listening, let the key through.
         if (!b.isConnected) { keyCapture = null; return; }
@@ -2757,7 +3811,7 @@ function wireSheet(host, pending, render) {
         const combo = comboOf(e);
         if (!combo) return; // a modifier on its own: keep waiting
         if (["Enter", "Tab", "Shift+Tab"].includes(combo)) {
-          toast(`${combo} est réservé au fonctionnement habituel du clavier`);
+          toast(t("reservedKey", combo));
           return;
         }
         keyCapture = null;
@@ -2765,7 +3819,7 @@ function wireSheet(host, pending, render) {
         const other = KEY_ACTIONS.find(([o]) => o !== id && map[o] === combo);
         if (other) {
           map[other[0]] = "";
-          toast(`${keyLabel(combo)} déplacé depuis « ${other[1]} »`);
+          toast(t("movedKeyFrom", keyLabel(combo), t(other[1])));
         }
         map[id] = combo;
         saveKeymap(map);
@@ -2818,8 +3872,8 @@ function wireSheet(host, pending, render) {
             k.startsWith("cleanup.") && (saved[k] ?? SETTING_DEFAULTS[k]) !== pending[k]);
           if (changed.length) {
             const ok = await ask({
-              title: "Enregistrer les nouvelles règles et nettoyer avec ?",
-              placeholder: null, confirmLabel: "Enregistrer et nettoyer",
+              title: t("confirmSaveAndClean"),
+              placeholder: null, confirmLabel: t("saveAndClean"),
             });
             if (!ok) return;
             await invoke("set_settings", {
@@ -2832,13 +3886,13 @@ function wireSheet(host, pending, render) {
         if (act === "purge") { await emptyTrash(); return render("cleanup"); }
         if (act === "clearcache") {
           const n = await invoke("clear_article_cache");
-          toast(n ? `${n} article${n === 1 ? "" : "s"} supprimé${n === 1 ? "" : "s"} du cache` : "Cache déjà vide");
+          toast(n ? t("cacheCleared", n) : t("cacheAlreadyEmpty"));
           return render("cleanup");
         }
         if (act === "vacuum") {
-          toast("Compactage…");
+          toast(t("compacting"));
           const freed = await invoke("vacuum_db");
-          toast(freed > 0 ? `${fmtBytes(freed)} récupérés` : "Rien à récupérer");
+          toast(freed > 0 ? t("reclaimedBytes", fmtBytes(freed)) : t("nothingToReclaim"));
           return render("cleanup");
         }
       } catch (e) {
@@ -2918,17 +3972,17 @@ function editLabel(existing) {
     const back = document.createElement("div");
     back.className = "modal-back";
     back.innerHTML = `
-      <div class="modal" role="dialog" aria-modal="true" aria-label="Étiquette">
-        <div class="modal-title">${existing ? "Modifier l'étiquette" : "Nouvelle étiquette"}</div>
-        <input class="modal-input" data-name placeholder="Nom de l'étiquette"
+      <div class="modal" role="dialog" aria-modal="true" aria-label="${esc(t("labelDialogAria"))}">
+        <div class="modal-title">${esc(existing ? t("editLabelTitle") : t("newLabelTitle"))}</div>
+        <input class="modal-input" data-name placeholder="${esc(t("labelNamePlaceholder"))}"
                value="${esc(existing?.name || "")}" spellcheck="false" autocomplete="off">
         <div class="colors">
           ${LABEL_COLOURS.map((c) =>
             `<button data-c="${c}" data-bg="${c}" aria-pressed="${c === colour}" aria-label="${c}"></button>`).join("")}
         </div>
         <div class="modal-row">
-          <button class="pill" data-cancel>Annuler</button>
-          <button class="primary" data-ok>${existing ? "Enregistrer" : "Créer"}</button>
+          <button class="pill" data-cancel>${esc(t("cancel"))}</button>
+          <button class="primary" data-ok>${esc(existing ? t("save") : t("create"))}</button>
         </div>
       </div>`;
     document.body.append(back);
@@ -2985,8 +4039,8 @@ async function editLabelById(id) {
 async function deleteLabelById(id) {
   const cur = state.labels.find((l) => l.id === id);
   const ok = await ask({
-    title: cur ? `Supprimer l'étiquette « ${cur.name} » ?` : "Supprimer cette étiquette ?",
-    placeholder: null, confirmLabel: "Supprimer", danger: true,
+    title: cur ? t("confirmDeleteLabel", cur.name) : t("confirmDeleteLabelAnon"),
+    placeholder: null, confirmLabel: t("delete"), danger: true,
   });
   if (!ok) return false;
   await invoke("delete_label", { id });
@@ -3040,24 +4094,11 @@ async function vocabulary() {
   return VOCAB;
 }
 
-const OP_NAMES = {
-  contains: "contient", not_contains: "ne contient pas", is: "est", is_not: "n'est pas",
-  begins_with: "commence par", ends_with: "se termine par", regex: "correspond à la regex",
-};
-const FIELD_NAMES = {
-  title: "Titre", description: "Contenu", author: "Auteur", category: "Catégorie",
-  status: "Statut", link: "Lien", news: "Titre ou contenu",
-};
-const ACTION_NAMES = {
-  mark_read: "Marquer comme lu", add_star: "Ajouter aux favoris", delete: "Supprimer",
-  add_label: "Ajouter une étiquette", play_sound: "Jouer un son", notify: "Afficher une notification",
-};
-const STATUS_NAMES = {
-  new: "Nouveau", read: "Lu", starred: "Favori",
-};
-const INTERVAL_UNITS = {
-  seconds: "secondes", minutes: "minutes", hours: "heures", days: "jours",
-};
+const opName = (k) => t("op_" + k);
+const fieldName = (k) => t("field_" + k);
+const actionName = (k) => t("act_" + k);
+const statusName = (k) => t("status_" + k);
+const unitName = (k) => t("unit_" + k);
 
 /// The editor for one filter. Conditions and actions are rows you add and
 /// remove; the operator list is re-read from the backend's vocabulary whenever
@@ -3086,7 +4127,7 @@ async function editFilter(existing, labels) {
   return new Promise((resolve) => {
     const back = document.createElement("div");
     back.className = "modal-back";
-    back.innerHTML = `<div class="modal wide" role="dialog" aria-modal="true" aria-label="Filtre"></div>`;
+    back.innerHTML = `<div class="modal wide" role="dialog" aria-modal="true" aria-label="${esc(t("filterDialogAria"))}"></div>`;
     document.body.append(back);
     const box = back.querySelector(".modal");
 
@@ -3094,22 +4135,22 @@ async function editFilter(existing, labels) {
 
     const draw = () => {
       box.innerHTML = `
-        <div class="modal-title">${existing ? "Modifier le filtre" : "Nouveau filtre"}</div>
-        <input class="modal-input" data-name placeholder="Nom du filtre"
+        <div class="modal-title">${esc(existing ? t("editFilterTitle") : t("newFilterTitle"))}</div>
+        <input class="modal-input" data-name placeholder="${esc(t("filterNamePlaceholder"))}"
                value="${esc(model.name)}" spellcheck="false" autocomplete="off">
 
-        <div class="grp">CONDITIONS</div>
+        <div class="grp">${esc(t("grpConditions"))}</div>
         <div class="fld">
           <select data-mode>
-            <option value="1"${model.mode === 1 ? " selected" : ""}>Toutes ces conditions</option>
-            <option value="2"${model.mode === 2 ? " selected" : ""}>Au moins une de ces conditions</option>
-            <option value="0"${model.mode === 0 ? " selected" : ""}>Tous les articles</option>
+            <option value="1"${model.mode === 1 ? " selected" : ""}>${esc(t("matchAll"))}</option>
+            <option value="2"${model.mode === 2 ? " selected" : ""}>${esc(t("matchAny"))}</option>
+            <option value="0"${model.mode === 0 ? " selected" : ""}>${esc(t("matchEvery"))}</option>
           </select>
-          <span class="note">dans</span>
+          <span class="note">${esc(t("inScope"))}</span>
           <select data-scope>
-            <option value=""${model.feeds === null ? " selected" : ""}>tous les flux</option>
+            <option value=""${model.feeds === null ? " selected" : ""}>${esc(t("allFeedsScope"))}</option>
             ${model.feeds !== null && !(model.feeds.length === 1 && feeds.some((f) => f.id === model.feeds[0]))
-              ? `<option value="keep" selected>${model.feeds.length ? `${model.feeds.length} flux` : "aucun flux"} (tel que défini)</option>` : ""}
+              ? `<option value="keep" selected>${esc(t("customFeedsScope", model.feeds.length))}</option>` : ""}
             ${optionsHtml(feeds, model.feeds?.length === 1 ? model.feeds[0] : null, (f) => f.title, (f) => f.id)}
           </select>
         </div>
@@ -3117,47 +4158,47 @@ async function editFilter(existing, labels) {
         ${model.mode === 0 ? "" : model.conditions.map((c, i) => `
           <div class="crow">
             <select data-cf="${i}">
-              ${optionsHtml(v.fields, c.field, (f) => FIELD_NAMES[f] || f)}
+              ${optionsHtml(v.fields, c.field, (f) => fieldName(f))}
             </select>
             <select data-co="${i}">
-              ${optionsHtml(opsFor(c.field), c.op, (o) => OP_NAMES[o] || o)}
+              ${optionsHtml(opsFor(c.field), c.op, (o) => opName(o))}
             </select>
             ${c.field === "status"
               ? `<select data-cv="${i}">${v.statuses.map((s) =>
-                  `<option value="${s}"${c.content === s ? " selected" : ""}>${esc(STATUS_NAMES[s] || s)}</option>`).join("")}</select>`
-              : `<input type="text" data-cv="${i}" value="${esc(c.content)}" placeholder="texte" spellcheck="false">`}
-            <button class="mini danger" data-cdel="${i}" title="Retirer"
+                  `<option value="${s}"${c.content === s ? " selected" : ""}>${esc(statusName(s))}</option>`).join("")}</select>`
+              : `<input type="text" data-cv="${i}" value="${esc(c.content)}" placeholder="${esc(t("textPlaceholder"))}" spellcheck="false">`}
+            <button class="mini danger" data-cdel="${i}" title="${esc(t("remove"))}"
                     ${model.conditions.length === 1 ? "disabled" : ""}>&#215;</button>
           </div>`).join("")}
-        ${model.mode === 0 ? "" : '<div class="fld"><button class="pill" data-cadd>Ajouter une condition</button></div>'}
+        ${model.mode === 0 ? "" : `<div class="fld"><button class="pill" data-cadd>${esc(t("addCondition"))}</button></div>`}
 
-        <div class="grp">ALORS</div>
+        <div class="grp">${esc(t("grpThen"))}</div>
         ${model.actions.map((a, i) => `
           <div class="crow">
             <select data-af="${i}">
-              ${optionsHtml(v.actions, a.action, (x) => ACTION_NAMES[x] || x)}
+              ${optionsHtml(v.actions, a.action, (x) => actionName(x))}
             </select>
             ${a.action === "add_label"
               ? `<select data-av="${i}">
                    ${labels.length
                      ? optionsHtml(labels, a.params, (l) => l.name, (l) => l.id)
-                     : '<option value="">aucune étiquette pour l\'instant</option>'}
+                     : `<option value="">${esc(t("noLabelsOpt"))}</option>`}
                  </select>`
               : a.action === "play_sound"
               ? `<input type="text" data-av="${i}" class="grow1" value="${esc(a.params || "")}"
-                        placeholder="fichier audio" spellcheck="false">
-                 <button class="mini" data-abrowse="${i}" title="Choisir un fichier audio">…</button>
-                 <button class="mini" data-aplay="${i}" title="Écouter">&#9654;</button>`
+                        placeholder="${esc(t("soundFilePlaceholder"))}" spellcheck="false">
+                 <button class="mini" data-abrowse="${i}" title="${esc(t("chooseSoundFile"))}">…</button>
+                 <button class="mini" data-aplay="${i}" title="${esc(t("playSoundTip"))}">&#9654;</button>`
               : ""}
             <span class="grow"></span>
-            <button class="mini danger" data-adel="${i}" title="Retirer"
+            <button class="mini danger" data-adel="${i}" title="${esc(t("remove"))}"
                     ${model.actions.length === 1 ? "disabled" : ""}>&#215;</button>
           </div>`).join("")}
-        <div class="fld"><button class="pill" data-aadd>Ajouter une action</button></div>
+        <div class="fld"><button class="pill" data-aadd>${esc(t("addAction"))}</button></div>
 
         <div class="modal-row mt18">
-          <button class="pill" data-cancel>Annuler</button>
-          <button class="primary" data-ok>${existing ? "Enregistrer" : "Créer"}</button>
+          <button class="pill" data-cancel>${esc(t("cancel"))}</button>
+          <button class="primary" data-ok>${esc(existing ? t("save") : t("create"))}</button>
         </div>`;
 
       box.querySelector("[data-name]").oninput = (e) => { model.name = e.target.value; };
@@ -3213,8 +4254,8 @@ async function editFilter(existing, labels) {
           let picked;
           try {
             picked = await dialog.open({
-              title: "Son à jouer", multiple: false, directory: false,
-              filters: [{ name: "Sons", extensions: ["wav", "mp3", "ogg", "oga", "opus", "m4a", "aac", "flac", "wma"] }],
+              title: t("soundDialogTitle"), multiple: false, directory: false,
+              filters: [{ name: t("filterSounds"), extensions: ["wav", "mp3", "ogg", "oga", "opus", "m4a", "aac", "flac", "wma"] }],
             });
           } catch (e) { return toast(String(e)); }
           if (!picked) return;
@@ -3225,7 +4266,7 @@ async function editFilter(existing, labels) {
       box.querySelectorAll("[data-aplay]").forEach((b) => {
         b.onclick = async () => {
           const path = model.actions[+b.dataset.aplay].params;
-          if (!path) return toast("Choisissez d'abord un fichier audio");
+          if (!path) return toast(t("chooseSoundFirst"));
           try { await invoke("test_sound", { path }); } catch (e) { toast(String(e)); }
         };
       });
@@ -3240,9 +4281,9 @@ async function editFilter(existing, labels) {
       box.querySelector("[data-ok]").onclick = () => {
         if (!model.name.trim()) return box.querySelector("[data-name]").focus();
         if (model.actions.some((a) => a.action === "add_label" && !a.params))
-          return toast("Ce filtre ajoute une étiquette, mais aucune étiquette n'existe encore");
+          return toast(t("filterNeedsLabel"));
         if (model.actions.some((a) => a.action === "play_sound" && !String(a.params || "").trim()))
-          return toast("Choisissez le fichier audio à jouer");
+          return toast(t("filterNeedsSound"));
         done({
           id: model.id,
           name: model.name.trim(),
@@ -3295,8 +4336,8 @@ function wireFilterPage(host, render) {
   host.querySelectorAll("[data-fdel]").forEach((b) => {
     b.onclick = async () => {
       const ok = await ask({
-        title: "Supprimer ce filtre ?",
-        placeholder: null, confirmLabel: "Supprimer", danger: true,
+        title: t("confirmDeleteFilter"),
+        placeholder: null, confirmLabel: t("delete"), danger: true,
       });
       if (!ok) return;
       await invoke("delete_filter", { id: Number(b.dataset.fdel) });
@@ -3328,15 +4369,15 @@ function wireFilterPage(host, render) {
       // everything already stored can mark thousands read or delete them, so
       // it is a deliberate button with a confirmation, not a side effect.
       const ok = await ask({
-        title: "Exécuter tous les filtres actifs sur les articles existants ?",
-        placeholder: null, confirmLabel: "Exécuter", danger: true,
+        title: t("confirmRunFilters"),
+        placeholder: null, confirmLabel: t("runBtn"), danger: true,
       });
       if (!ok) return;
       try {
         const r = await invoke("apply_filters_now", { feedId: null, filterId: null });
         toast(r.matched
-          ? `${r.matched} sur ${r.considered} correspond${r.matched > 1 ? "ent" : ""} · ${r.marked_read} lu${r.marked_read > 1 ? "s" : ""}, ${r.starred} favori${r.starred > 1 ? "s" : ""}, ${r.deleted} supprimé${r.deleted > 1 ? "s" : ""}`
-          : `Aucune correspondance sur ${r.considered}`);
+          ? t("filtersMatched", r.matched, r.considered, r.marked_read, r.starred, r.deleted)
+          : t("filtersNoMatch", r.considered));
         await loadTree(); await loadList(); await refreshStatus();
       } catch (e) { toast(String(e)); }
     });
@@ -3349,7 +4390,7 @@ function wireFilterPage(host, render) {
 // global defaults and one feed's exceptions are edited in different places.
 
 async function openFeedSettings(id) {
-  if (!id) return toast("Sélectionnez d'abord un flux");
+  if (!id) return toast(t("selectFeedFirst"));
   closeSheet();
   const ticket = ++sheetTicket;
 
@@ -3363,91 +4404,90 @@ async function openFeedSettings(id) {
   back.className = "sheet-back";
   back.innerHTML = `
     <div class="sheet" data-size="props"
-         role="dialog" aria-modal="true" aria-label="Propriétés du flux">
+         role="dialog" aria-modal="true" aria-label="${esc(t("feedPropsTitle"))}">
       <div class="sheet-top">
-        <span>Propriétés du flux</span><span class="grow"></span>
-        <button class="ibtn" data-close aria-label="Fermer">
+        <span>${esc(t("feedPropsTitle"))}</span><span class="grow"></span>
+        <button class="ibtn" data-close aria-label="${esc(t("close"))}">
           ${CLOSE_ICON}
         </button>
       </div>
       <div class="sheet-page">
-        <div class="grp">FLUX</div>
+        <div class="grp">${esc(t("grpFeed"))}</div>
         <div class="fld">
-          <label for="f-name" class="flabel">Nom</label>
+          <label for="f-name" class="flabel">${esc(t("namePlaceholder"))}</label>
           <input id="f-name" type="text" class="grow1" value="${esc(f.title)}">
         </div>
         <div class="fld">
-          <label class="flabel">Adresse</label>
+          <label class="flabel">${esc(t("fieldAddress"))}</label>
           <span class="note grow1 mono11">${esc(f.xmlUrl || "")}</span>
         </div>
         <div class="fld">
-          <label class="flabel">Statut</label>
+          <label class="flabel">${esc(t("fieldStatus"))}</label>
           <span class="note grow1">${f.status
             ? `<span class="warn">${esc(f.status)}</span>`
-            : "Fonctionnel"} &middot; ${f.articleCount} article${f.articleCount === 1 ? "" : "s"}${
-            f.updated ? " &middot; actualisé le " + new Date(f.updated).toLocaleString("fr-FR") : ""}</span>
+            : esc(t("statusOk"))} &middot; ${esc(t("articleCount", f.articleCount))}${
+            f.updated ? " &middot; " + esc(t("updatedAt", new Date(f.updated).toLocaleString(loc()))) : ""}</span>
         </div>
 
-        <div class="grp">CONNEXION</div>
-        <div class="fld"><span class="note">Pour les flux nécessitant un nom d'utilisateur et un mot de passe. Partagé par
-          tous les flux d'un même site.</span></div>
+        <div class="grp">${esc(t("grpSignIn"))}</div>
+        <div class="fld"><span class="note">${esc(t("signInNote"))}</span></div>
         <div class="fld">
-          <label for="f-user" class="flabel">Nom d'utilisateur</label>
+          <label for="f-user" class="flabel">${esc(t("fieldUsername"))}</label>
           <input id="f-user" type="text" class="grow1" autocomplete="off" spellcheck="false"
                  value="${esc(f.signInUser || "")}">
         </div>
         <div class="fld">
-          <label for="f-pass" class="flabel">Mot de passe</label>
+          <label for="f-pass" class="flabel">${esc(t("fieldPassword"))}</label>
           <input id="f-pass" type="password" class="grow1" autocomplete="new-password"
-                 placeholder="${f.hasPassword ? "Enregistré ; saisir pour modifier" : ""}">
+                 placeholder="${esc(f.hasPassword ? t("passwordSavedPlaceholder") : "")}">
         </div>
 
-        <div class="grp">LECTURE</div>
+        <div class="grp">${esc(t("grpReading"))}</div>
         <div class="fld">
-          <label>Afficher uniquement le résumé du flux</label>
+          <label>${esc(t("showFeedSummaryOnly"))}</label>
           ${sw("descriptionOnly", f.descriptionOnly)}
         </div>
-        <div class="fld"><label>Charger les images</label>${sw("loadImages", f.loadImages)}</div>
-        <div class="fld"><label>Conserver une copie hors ligne</label>${sw("saveOffline", f.saveOffline)}</div>
-        <div class="fld"><label>Texte de droite à gauche</label>${sw("rtl", f.layoutDirection === 1)}</div>
+        <div class="fld"><label>${esc(t("loadImages"))}</label>${sw("loadImages", f.loadImages)}</div>
+        <div class="fld"><label>${esc(t("keepOffline"))}</label>${sw("saveOffline", f.saveOffline)}</div>
+        <div class="fld"><label>${esc(t("rtlText"))}</label>${sw("rtl", f.layoutDirection === 1)}</div>
 
-        <div class="grp">ACTUALISATION</div>
-        <div class="fld"><label>Ne jamais actualiser ce flux</label>${sw("disableUpdate", f.disableUpdate)}</div>
+        <div class="grp">${esc(t("grpUpdatesFeed"))}</div>
+        <div class="fld"><label>${esc(t("neverUpdateFeed"))}</label>${sw("disableUpdate", f.disableUpdate)}</div>
         <div class="fld">
-          <label>Utiliser un intervalle personnalisé</label>
+          <label>${esc(t("useCustomInterval"))}</label>
           ${sw("ivEnable", f.updateIntervalEnable)}
         </div>
         <div class="fld sub">
           <input id="f-iv" type="number" min="1" max="10000" value="${f.updateInterval ?? 15}">
           <select id="f-ivt">
             ${["seconds", "minutes", "hours", "days"].map((u) =>
-              `<option value="${u}" ${(f.updateIntervalType || "minutes") === u ? "selected" : ""}>${esc(INTERVAL_UNITS[u])}</option>`).join("")}
+              `<option value="${u}" ${(f.updateIntervalType || "minutes") === u ? "selected" : ""}>${esc(unitName(u))}</option>`).join("")}
           </select>
         </div>
-        <div class="fld"><label>Supprimer les doublons</label>${sw("dupes", f.duplicateNewsMode)}</div>
+        <div class="fld"><label>${esc(t("removeDuplicates"))}</label>${sw("dupes", f.duplicateNewsMode)}</div>
 
-        <div class="grp">RÉTENTION</div>
-        <div class="fld"><span class="note">Désactivé signifie utiliser les valeurs par défaut des paramètres.</span></div>
-        <div class="fld"><label>Supprimer une fois lu</label>${sw("deleteRead", f.deleteRead)}</div>
+        <div class="grp">${esc(t("grpRetentionFeed"))}</div>
+        <div class="fld"><span class="note">${esc(t("retentionFeedNote"))}</span></div>
+        <div class="fld"><label>${esc(t("deleteWhenRead"))}</label>${sw("deleteRead", f.deleteRead)}</div>
         <div class="fld">
-          <label>Conserver au maximum</label>${sw("keepEnable", f.maxToKeepEnable)}
+          <label>${esc(t("keepAtMost"))}</label>${sw("keepEnable", f.maxToKeepEnable)}
           <input id="f-keep" type="number" min="1" max="100000" value="${f.maxToKeep ?? 200}">
-          <span class="note">articles</span>
+          <span class="note">${esc(t("articlesUnit"))}</span>
         </div>
         <div class="fld">
-          <label>Supprimer au-delà de</label>${sw("ageEnable", f.maxAgeEnable)}
+          <label>${esc(t("deleteOlderThan"))}</label>${sw("ageEnable", f.maxAgeEnable)}
           <input id="f-age" type="number" min="1" max="3650" value="${f.maxAgeDays ?? 90}">
-          <span class="note">jours</span>
+          <span class="note">${esc(t("daysUnit"))}</span>
         </div>
-        <div class="fld sub"><label>Ne jamais supprimer les non lus</label>${sw("keepUnread", f.neverDeleteUnread)}</div>
-        <div class="fld sub"><label>Ne jamais supprimer les favoris</label>${sw("keepStarred", f.neverDeleteStarred)}</div>
-        <div class="fld sub"><label>Ne jamais supprimer les étiquetés</label>${sw("keepLabeled", f.neverDeleteLabeled)}</div>
+        <div class="fld sub"><label>${esc(t("neverDeleteUnread"))}</label>${sw("keepUnread", f.neverDeleteUnread)}</div>
+        <div class="fld sub"><label>${esc(t("neverDeleteStarred"))}</label>${sw("keepStarred", f.neverDeleteStarred)}</div>
+        <div class="fld sub"><label>${esc(t("neverDeleteLabeled"))}</label>${sw("keepLabeled", f.neverDeleteLabeled)}</div>
       </div>
       <div class="sheet-foot">
-        <button class="pill" data-apply-folder>Appliquer à tous les flux</button>
+        <button class="pill" data-apply-folder>${esc(t("applyToAllFeeds"))}</button>
         <span class="grow"></span>
-        <button class="pill" data-close>Annuler</button>
-        <button class="primary" data-save>Enregistrer</button>
+        <button class="pill" data-close>${esc(t("cancel"))}</button>
+        <button class="primary" data-save>${esc(t("save"))}</button>
       </div>
     </div>`;
   document.body.append(back);
@@ -3505,22 +4545,22 @@ async function openFeedSettings(id) {
       const saved = collect();
       await invoke("save_feed_settings", { s: saved });
       closeSheet();
-      toast("Enregistré");
+      toast(t("savedToast"));
       await renamed(f.id, saved.title);
     } catch (e) { toast(String(e)); }
   };
 
   back.querySelector("[data-apply-folder]").onclick = async () => {
     const ok = await ask({
-      title: "Appliquer ces paramètres à tous les flux ?",
-      placeholder: null, confirmLabel: "Appliquer à tous",
+      title: t("confirmApplyAll"),
+      placeholder: null, confirmLabel: t("applyToAllBtn"),
     });
     if (!ok) return;
     try {
       await invoke("save_feed_settings", { s: collect() });
       const n = await invoke("apply_settings_to_folder", { fromId: f.id, folderId: null });
       closeSheet();
-      toast(`Appliqué à ${n} autre${n === 1 ? "" : "s"} flux`);
+      toast(t("appliedToOthers", n));
       await loadTree();
     } catch (e) { toast(String(e)); }
   };
@@ -3541,31 +4581,31 @@ async function openFeedSettings(id) {
 /// cloned once per bar at startup and the clone is wired to the same action,
 /// which is what lets "Mark all read" sit on the Feeds bar as well as News.
 const COMMANDS = {
-  appmenu:    { name: "Menu",                  home: "main" },
-  update:     { name: "Tout actualiser",       home: "main" },
-  addfeed:    { name: "Ajouter un flux",       home: "main" },
-  addfolder:  { name: "Ajouter un dossier",    home: "feeds" },
-  refreshone: { name: "Actualiser ce flux",    home: "feeds" },
-  feedprops:  { name: "Propriétés du flux",    home: "feeds" },
-  removefeed: { name: "Supprimer le flux",     home: "feeds" },
-  star:       { name: "Favori",                home: "news" },
-  toggleread: { name: "Marquer lu/non lu",     home: "news" },
-  label:      { name: "Étiquettes",            home: "news" },
-  delete:     { name: "Supprimer",             home: "news" },
-  markall:    { name: "Tout marquer comme lu", home: "news" },
-  prev:       { name: "Précédent",             home: "reading" },
-  next:       { name: "Suivant",               home: "reading" },
-  openext:    { name: "Ouvrir dans le navigateur", home: "reading" },
-  import:     { name: "Importer",              home: "main" },
-  export:     { name: "Exporter",              home: "main" },
-  settings:   { name: "Paramètres",            home: "main" },
+  appmenu:    { nameKey: "cmdAppMenu",     home: "main" },
+  update:     { nameKey: "cmdUpdate",      home: "main" },
+  addfeed:    { nameKey: "cmdAddFeed",     home: "main" },
+  addfolder:  { nameKey: "cmdAddFolder",   home: "feeds" },
+  refreshone: { nameKey: "cmdRefreshOne",  home: "feeds" },
+  feedprops:  { nameKey: "cmdFeedProps",   home: "feeds" },
+  removefeed: { nameKey: "cmdRemoveFeed",  home: "feeds" },
+  star:       { nameKey: "cmdStar",        home: "news" },
+  toggleread: { nameKey: "cmdToggleRead",  home: "news" },
+  label:      { nameKey: "cmdLabels",      home: "news" },
+  delete:     { nameKey: "cmdDelete",      home: "news" },
+  markall:    { nameKey: "cmdMarkAllRead", home: "news" },
+  prev:       { nameKey: "cmdPrev",        home: "reading" },
+  next:       { nameKey: "cmdNext",        home: "reading" },
+  openext:    { nameKey: "cmdOpenExt",     home: "reading" },
+  import:     { nameKey: "cmdImport",      home: "main" },
+  export:     { nameKey: "cmdExport",      home: "main" },
+  settings:   { nameKey: "cmdSettings",    home: "main" },
 };
 
 const TOOLBARS = {
-  main:    { name: "principale", el: "#toolbar" },
-  feeds:   { name: "flux",       el: "#feedsbar" },
-  news:    { name: "articles",   el: "#listbar" },
-  reading: { name: "lecture",    el: "#readbar" },
+  main:    { nameKey: "tbMain",    el: "#toolbar" },
+  feeds:   { nameKey: "tbFeeds",   el: "#feedsbar" },
+  news:    { nameKey: "tbNews",    el: "#listbar" },
+  reading: { nameKey: "tbReading", el: "#readbar" },
 };
 
 const ALL_COMMANDS = Object.keys(COMMANDS);
@@ -3599,11 +4639,15 @@ function seedToolbarClones() {
       if (cmd === "markall" && key === "feeds") {
         // Says what it does here, and has no shortcut of its own: Shift+M
         // is the article list's.
-        clone.title = "Marquer tous les flux comme lus";
-        clone.dataset.tip = "Marquer tous les flux comme lus";
+        clone.title = t("markAllFeedsRead");
+        clone.dataset.tip = t("markAllFeedsRead");
         delete clone.dataset.keyaction;
+        delete clone.dataset.tipkey;
         const label = clone.querySelector(".tlabel");
-        if (label) label.textContent = "Marquer tous les flux comme lus";
+        if (label) {
+          delete label.dataset.i18n;
+          label.textContent = t("markAllFeedsRead");
+        }
       }
       clone.addEventListener("click", (e) => {
         // Menus open under the button that was clicked, not under the
@@ -3728,7 +4772,7 @@ function fitToolbar(bar) {
     more = document.createElement("button");
     more.className = "ibtn tb-more";
     // No tooltip: the system draws it over the menu that opens below.
-    more.setAttribute("aria-label", "Plus");
+    more.setAttribute("aria-label", t("more"));
     more.setAttribute("aria-haspopup", "true");
     more.innerHTML = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 4.5L7 8l-3.5 3.5M8.5 4.5L12 8l-3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     more.onclick = (e) => { e.stopPropagation(); openOverflow(bar, more); };
@@ -3855,9 +4899,9 @@ function labelMenuItems() {
   const ids = targetIds();
   const rows = itemsFor(ids);
   if (!state.labels.length) {
-    return [{ label: "Aucune étiquette pour l'instant", disabled: true },
+    return [{ label: t("noLabelsInMenu"), disabled: true },
             "-",
-            { label: "Gérer les étiquettes…", run: () => openSettings("labels") }];
+            { label: t("ctxManageLabels"), run: () => openSettings("labels") }];
   }
   const items = state.labels.map((l) => {
     const all = rows.length > 0 && rows.every((r) => (r.labels || []).includes(l.id));
@@ -3877,13 +4921,13 @@ function labelMenuItems() {
   const anyLabelled = rows.some((r) => (r.labels || []).length);
   items.push("-");
   items.push({
-    label: "Retirer les étiquettes", disabled: !anyLabelled,
+    label: t("removeLabelChip"), disabled: !anyLabelled,
     run: async () => {
       await invoke("clear_labels", { ids });
       await loadList(); await loadTree();
     },
   });
-  items.push({ label: "Gérer les étiquettes…", run: () => openSettings("labels") });
+  items.push({ label: t("ctxManageLabels"), run: () => openSettings("labels") });
   return items;
 }
 
@@ -3909,14 +4953,14 @@ $("#btn-readdelete").onclick = () => deleteArticles(state.selected ? [state.sele
 $("#btn-labelmenu").onclick = (e) => {
   e.stopPropagation();
   const r = (toolbarAnchor || $("#btn-labelmenu")).getBoundingClientRect();
-  showCtx(r.left, r.bottom + 4, labelMenuItems(), "Étiquettes");
+  showCtx(r.left, r.bottom + 4, labelMenuItems(), t("cmdLabels"));
 };
 
 $("#cats-head").onclick = () => {
   const h = $("#cats-head");
   const open = h.getAttribute("aria-expanded") !== "true";
   h.setAttribute("aria-expanded", String(open));
-  h.title = open ? "Replier les catégories" : "Déplier les catégories";
+  h.title = open ? t("collapseCategories") : t("expandCategories");
   localStorage.setItem("catsOpen", String(open));
 };
 
@@ -3951,36 +4995,36 @@ paintSortHead();
 // does. The Shortcuts page edits `localStorage.keymap`, which holds only the
 // keys changed from these defaults.
 const KEY_ACTIONS = [
-  ["next",        "Article suivant",                       "J",       () => step(1)],
-  ["prev",        "Article précédent",                     "K",       () => step(-1)],
-  ["extendNext",  "Étendre la sélection vers le bas",      "Shift+J", () => extendSelection(1)],
-  ["extendPrev",  "Étendre la sélection vers le haut",     "Shift+K", () => extendSelection(-1)],
-  ["openBrowser", "Ouvrir dans le navigateur",             "B",       () => $("#openext").click()],
-  ["star",        "Ajouter ou retirer des favoris",        "S",       () => toggleStar()],
-  ["toggleRead",  "Marquer comme lu/non lu",               "M",       () => $("#btn-toggleread").click()],
-  ["markAllRead", "Tout marquer comme lu",                 "Shift+M", () => $("#btn-listmarkall").click()],
-  ["labels",      "Étiquettes",                            "L",       () => openLabelMenu()],
-  ["delete",      "Supprimer",                             "Delete",  () => deleteByFocus()],
-  ["selectAll",   "Tout sélectionner",                     "Ctrl+A",  () => selectAllVisible()],
-  ["undo",        "Annuler la dernière suppression",       "Ctrl+Z",  () => undo()],
-  ["search",      "Rechercher",                            "/",       () => $("#q").focus()],
-  ["update",      "Tout actualiser",                       "F5",      () => $("#btn-update").click()],
-  ["addFeed",     "Ajouter un flux",                       "Ctrl+N",  () => addFeed()],
-  ["settings",    "Paramètres",                            "Ctrl+,",  () => openSettings()],
-  ["textBigger",  "Agrandir le texte des articles",        "Ctrl+=",  () => textBigger()],
-  ["textSmaller", "Réduire le texte des articles",         "Ctrl+-",  () => textSmaller()],
-  ["textReset",   "Taille normale du texte des articles",  "Ctrl+0",  () => textReset()],
-  ["uiBigger",    "Agrandir le texte de l'interface",      "Ctrl+Alt+=", () => uiBigger()],
-  ["uiSmaller",   "Réduire le texte de l'interface",       "Ctrl+Alt+-", () => uiSmaller()],
-  ["uiReset",     "Taille normale du texte de l'interface","Ctrl+Alt+0", () => uiReset()],
-  ["quit",        "Quitter",                               "Ctrl+Q",  () => invoke("quit_app")],
+  ["next",        "ka_next",        "J",          () => step(1)],
+  ["prev",        "ka_prev",        "K",          () => step(-1)],
+  ["extendNext",  "ka_extendNext",  "Shift+J",    () => extendSelection(1)],
+  ["extendPrev",  "ka_extendPrev",  "Shift+K",    () => extendSelection(-1)],
+  ["openBrowser", "ka_openBrowser", "B",          () => $("#openext").click()],
+  ["star",        "ka_star",        "S",          () => toggleStar()],
+  ["toggleRead",  "ka_toggleRead",  "M",          () => $("#btn-toggleread").click()],
+  ["markAllRead", "ka_markAllRead", "Shift+M",    () => $("#btn-listmarkall").click()],
+  ["labels",      "ka_labels",      "L",          () => openLabelMenu()],
+  ["delete",      "ka_delete",      "Delete",     () => deleteByFocus()],
+  ["selectAll",   "ka_selectAll",   "Ctrl+A",     () => selectAllVisible()],
+  ["undo",        "ka_undo",        "Ctrl+Z",     () => undo()],
+  ["search",      "ka_search",      "/",          () => $("#q").focus()],
+  ["update",      "ka_update",      "F5",         () => $("#btn-update").click()],
+  ["addFeed",     "ka_addFeed",     "Ctrl+N",     () => addFeed()],
+  ["settings",    "ka_settings",    "Ctrl+,",     () => openSettings()],
+  ["textBigger",  "ka_textBigger",  "Ctrl+=",     () => textBigger()],
+  ["textSmaller", "ka_textSmaller", "Ctrl+-",     () => textSmaller()],
+  ["textReset",   "ka_textReset",   "Ctrl+0",     () => textReset()],
+  ["uiBigger",    "ka_uiBigger",    "Ctrl+Alt+=", () => uiBigger()],
+  ["uiSmaller",   "ka_uiSmaller",   "Ctrl+Alt+-", () => uiSmaller()],
+  ["uiReset",     "ka_uiReset",     "Ctrl+Alt+0", () => uiReset()],
+  ["quit",        "ka_quit",        "Ctrl+Q",     () => invoke("quit_app")],
 ];
 const KEY_GROUPS = [
-  ["LECTURE", ["next", "prev", "openBrowser"]],
-  ["TAILLE", ["uiBigger", "uiSmaller", "uiReset", "textBigger", "textSmaller", "textReset"]],
-  ["MARQUAGE", ["star", "toggleRead", "labels", "markAllRead", "delete", "undo"]],
-  ["SÉLECTION", ["extendNext", "extendPrev", "selectAll"]],
-  ["AUTRES", ["search", "update", "addFeed", "settings", "quit"]],
+  ["kgReading",   ["next", "prev", "openBrowser"]],
+  ["kgSize",      ["uiBigger", "uiSmaller", "uiReset", "textBigger", "textSmaller", "textReset"]],
+  ["kgMarking",   ["star", "toggleRead", "labels", "markAllRead", "delete", "undo"]],
+  ["kgSelection", ["extendNext", "extendPrev", "selectAll"]],
+  ["kgOther",     ["search", "update", "addFeed", "settings", "quit"]],
 ];
 /// Second keys that come free with a default: Ctrl and the + key, which
 /// is Shift and = on most keyboards, or the number pad's +.
@@ -4029,24 +5073,27 @@ function actionFor(combo) {
 }
 /// How a key reads in menus and tooltips.
 function keyLabel(combo) {
-  return (combo || "").replace(/(^|\+)Delete$/, "$1Suppr");
+  return (combo || "").replace(/(^|\+)Delete$/, `$1${t("delKeyName")}`);
 }
 function keyHint(id) { return keyLabel(keymap()[id]) || undefined; }
 
-/// Tooltips name the shortcut, and follow it when it is changed. Buttons are
-/// matched by the default key their tooltip was written with.
+/// Tooltips name the shortcut, and follow it when it is changed.
 function refreshKeyTips() {
-  const byDefault = Object.fromEntries(KEY_ACTIONS.map(([id, , def]) => [keyLabel(def), id]));
   const map = keymap();
-  document.querySelectorAll("[title]").forEach((el) => {
-    if (!el.dataset.keyaction) {
-      const m = el.title.match(/^(.*) \(([^()]+)\)$/);
-      if (!m || !byDefault[m[2]]) return;
-      el.dataset.keyaction = byDefault[m[2]];
-      el.dataset.tip = m[1];
+  document.querySelectorAll("[data-tipkey]").forEach((el) => {
+    const tip = el.dataset.tip || t(el.dataset.tipkey);
+    if (el.dataset.keyaction) {
+      const k = keyLabel(map[el.dataset.keyaction]);
+      el.title = k ? `${tip} (${k})` : tip;
+    } else {
+      el.title = tip;
     }
+  });
+  document.querySelectorAll("[data-keyaction]:not([data-tipkey])").forEach((el) => {
+    const tip = el.dataset.tip || el.title.replace(/\s*\([^()]*\)$/, "");
+    el.dataset.tip = tip;
     const k = keyLabel(map[el.dataset.keyaction]);
-    el.title = k ? `${el.dataset.tip} (${k})` : el.dataset.tip;
+    el.title = k ? `${tip} (${k})` : tip;
   });
 }
 
@@ -4070,7 +5117,7 @@ function openLabelMenu() {
   const row = document.querySelector('.item[aria-selected="true"]')
            || document.querySelector(".item");
   const r = (row || $("#listbar")).getBoundingClientRect();
-  showCtx(r.left + 40, r.top + 20, labelMenuItems(), "Étiquettes");
+  showCtx(r.left + 40, r.top + 20, labelMenuItems(), t("cmdLabels"));
 }
 
 function deleteByFocus() {
@@ -4217,9 +5264,9 @@ listen("tray-update", () => $("#btn-update").click());
 listen("tray-marked-read", async (e) => {
   const ids = e.payload || [];
   if (!ids.length) return;
-  pushUndo(`marquer ${ids.length} lu${ids.length > 1 ? "s" : ""}`, () => invoke("set_read", { ids, read: false }));
+  pushUndo(t("undoMarkRead", ids.length), () => invoke("set_read", { ids, read: false }));
   await loadList(); await loadTree(); await refreshStatus();
-  toast(`${ids.length} article${ids.length > 1 ? "s" : ""} marqué${ids.length > 1 ? "s" : ""} comme lu${ids.length > 1 ? "s" : ""} dans tous les flux`);
+  toast(t("markedReadAll", ids.length));
 });
 
 listen("update-progress", (e) => {
@@ -4240,12 +5287,12 @@ listen("feeds-updated", async (e) => {
   await loadTree();
   await loadList();
   await refreshStatus();
-  if (e.payload) toast(`${e.payload} nouveau${e.payload > 1 ? "x" : ""}`);
+  if (e.payload) toast(t("newBadge", e.payload));
 });
 
 async function refreshStatus() {
   const c = await invoke("counts");
-  $("#st-counts").textContent = `${c.unread} non lu${c.unread > 1 ? "s" : ""} · ${c.total} article${c.total > 1 ? "s" : ""}`;
+  $("#st-counts").textContent = t("statusCounts", c.unread, c.total);
 }
 
 (async function start() {
@@ -4257,12 +5304,14 @@ async function refreshStatus() {
 
   seedToolbarClones();
   applyToolbars();
-  refreshKeyTips();
+  applyLanguage(currentLang);
   wireGrips();
   wireTreeRootDrop();
 
-  if (localStorage.getItem("catsOpen") === "false")
+  if (localStorage.getItem("catsOpen") === "false") {
     $("#cats-head").setAttribute("aria-expanded", "false");
+    $("#cats-head").title = t("expandCategories");
+  }
 
   $("#scopename").textContent = state.scopeName;
 
@@ -4285,6 +5334,13 @@ async function refreshStatus() {
   invoke("get_settings")
     .then((v) => {
       applyTrayBehaviour({ ...SETTING_DEFAULTS, ...v });
+      const dbLang = v["ui.lang"] === "fr" ? "fr" : "en";
+      if (dbLang !== currentLang) {
+        applyLanguage(dbLang);
+        loadTree();
+        loadList();
+        refreshStatus();
+      }
     })
     .catch(() => {});
   try {

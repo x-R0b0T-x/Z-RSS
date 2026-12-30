@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Tag de release GitHub où publier les paquets Linux (ex: v1.0)"
+        description: "GitHub release tag to upload Linux bundles to (e.g. v1.1)"
         required: false
         default: ""
         type: string
@@ -54,13 +54,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist-linux
+          VER=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([0-9]+\.[0-9]+)(\.0)?".*/\1/')
+          test -n "$VER" || { echo "Could not determine version from Cargo.toml"; exit 1; }
           APPIMAGE=$(find target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)
           DEB=$(find target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)
-          test -n "$APPIMAGE" || { echo "AppImage introuvable"; exit 1; }
-          test -n "$DEB" || { echo "Paquet .deb introuvable"; exit 1; }
-          cp "$APPIMAGE" "dist-linux/Z-RSS-1.0-linux-x86_64.AppImage"
-          cp "$DEB" "dist-linux/Z-RSS-1.0-linux-x86_64.deb"
-          chmod +x "dist-linux/Z-RSS-1.0-linux-x86_64.AppImage"
+          test -n "$APPIMAGE" || { echo "AppImage not found"; exit 1; }
+          test -n "$DEB" || { echo ".deb package not found"; exit 1; }
+          cp "$APPIMAGE" "dist-linux/Z-RSS-${VER}-linux-x86_64.AppImage"
+          cp "$DEB" "dist-linux/Z-RSS-${VER}-linux-x86_64.deb"
+          chmod +x "dist-linux/Z-RSS-${VER}-linux-x86_64.AppImage"
           ls -lh dist-linux/
           sha256sum dist-linux/*
 

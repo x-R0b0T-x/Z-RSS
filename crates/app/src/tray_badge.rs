@@ -1,16 +1,18 @@
 //! The unread count on the tray icon, as QuiteRSS shows it: a small badge
 //! drawn over the icon, and the number in the tooltip.
 
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::Ordering;
+use std::sync::Mutex;
 
 use tauri::image::Image;
 use tauri::{AppHandle, Manager};
 
 use crate::commands::AppState;
 
-/// What the tray shows now, so an unchanged count is not redrawn. -1 until
-/// the first update; -2 when the badge is switched off.
-static SHOWN: AtomicI64 = AtomicI64::new(-1);
+/// What the tray shows now `(badge_value, is_french)`, so an unchanged count
+/// and language is not redrawn. -1 until the first update; -2 when the badge
+/// is switched off.
+static SHOWN: Mutex<(i64, bool)> = Mutex::new((-1, false));
 
 /// 3x5 digits and a plus sign, one row per 3 bits.
 const GLYPHS: [(char, [u8; 5]); 11] = [
@@ -92,7 +94,7 @@ pub fn draw_badge(base: &[u8], w: u32, h: u32, text: &str) -> Vec<u8> {
 /// changed. Called whenever counts are read and after every update.
 pub async fn refresh(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let (seq, unread, on) = {
+    let (seq, unread, on, fr) = {
         let db = state.db.lock().await;
         // Numbered while the count is read, so the order of the numbers is
         // the order of the counts. Two refreshes (the updater's and one after
@@ -116,7 +118,8 @@ pub async fn refresh(app: &AppHandle) {
             )
             .map(|v| v != "0")
             .unwrap_or(true);
-        (seq, unread, on)
+        let fr = crate::is_french(&db);
+        (seq, unread, on, fr)
     };
     // The icon is not drawn under the database lock: on Windows setting it
     // waits for the main thread, which can itself be waiting for that lock
@@ -126,16 +129,20 @@ pub async fn refresh(app: &AppHandle) {
         return;
     }
     *drawn = seq;
-    show(app, unread, on);
+    show(app, unread, on, fr);
 }
 
 static READ_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static DRAWN_SEQ: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
 
-fn show(app: &AppHandle, unread: i64, on: bool) {
-    let want = if on { unread } else { -2 };
-    if SHOWN.swap(want, Ordering::AcqRel) == want {
-        return;
+fn show(app: &AppHandle, unread: i64, on: bool, fr: bool) {
+    let want = (if on { unread } else { -2 }, fr);
+    {
+        let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+        if *shown == want {
+            return;
+        }
+        *shown = want;
     }
     let Some(tray) = app.tray_by_id("main") else {
         return;
@@ -144,10 +151,14 @@ fn show(app: &AppHandle, unread: i64, on: bool) {
         return;
     };
     let tooltip = if on && unread > 0 {
-        if unread == 1 {
-            "Z-RSS · 1 non lu".to_string()
+        if fr {
+            if unread == 1 {
+                "Z-RSS · 1 non lu".to_string()
+            } else {
+                format!("Z-RSS · {unread} non lus")
+            }
         } else {
-            format!("Z-RSS · {unread} non lus")
+            format!("Z-RSS · {unread} unread")
         }
     } else {
         "Z-RSS".to_string()

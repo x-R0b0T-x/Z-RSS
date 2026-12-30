@@ -666,7 +666,7 @@ fn a_snaprss_database_is_not_taken_for_a_quiterss_one() {
     assert!(!looks_like_quiterss(&path));
     let mut db = Db::open_in_memory().unwrap();
     let err = zrss_core::import::import_any(&mut db, &path).unwrap_err();
-    assert!(err.to_string().contains("base de données Z-RSS/SnapRSS"), "{err}");
+    assert!(err.to_string().contains("Z-RSS/SnapRSS database"), "{err}");
 }
 
 #[test]

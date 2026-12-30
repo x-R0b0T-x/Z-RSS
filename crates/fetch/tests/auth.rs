@@ -84,7 +84,7 @@ async fn without_a_password_the_error_says_what_is_needed() {
         .conn()
         .query_row("SELECT status FROM feeds WHERE id = 1", [], |r| r.get(0))
         .unwrap();
-    assert!(status.contains("nom d'utilisateur et un mot de passe"), "{status}");
+    assert!(status.contains("user name and password"), "{status}");
 }
 
 #[test]

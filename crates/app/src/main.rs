@@ -142,6 +142,8 @@ fn main() {
             let close_to_tray = Arc::new(std::sync::atomic::AtomicBool::new(false));
             let quitting = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
+            let fr = is_french(&db);
+
             app.manage(AppState {
                 db: Arc::new(Mutex::new(db)),
                 http: http.clone(),
@@ -150,7 +152,7 @@ fn main() {
                 quitting,
             });
 
-            setup_tray(app.handle())?;
+            setup_tray(app.handle(), fr)?;
             {
                 let h = app.handle().clone();
                 tauri::async_runtime::spawn(async move { tray_badge::refresh(&h).await });
@@ -394,8 +396,9 @@ fn main() {
                                 failed = s.failed,
                                 "update tick"
                             );
+                            let fr = is_french(&db);
                             drop(db);
-                            alerts::announce(&handle, &s);
+                            alerts::announce(&handle, &s, fr);
                             tray_badge::refresh(&handle).await;
                             use tauri::Emitter;
                             let _ = handle.emit("feeds-updated", s.new_articles);
@@ -490,17 +493,57 @@ fn main() {
             commands::open_url_background,
         ])
         .run(tauri::generate_context!())
-        .expect("échec du démarrage de Z-RSS");
+        .expect("failed to start Z-RSS");
+}
+
+/// Returns `true` when the saved UI language is French (`ui.lang == "fr"`).
+/// Defaults to English (`false`).
+pub fn is_french(db: &Db) -> bool {
+    db.conn()
+        .query_row(
+            "SELECT value FROM settings WHERE key = 'ui.lang'",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .is_ok_and(|v| v == "fr")
+}
+
+fn build_tray_menu(app: &tauri::AppHandle, fr: bool) -> tauri::Result<Menu<tauri::Wry>> {
+    let (s_show, s_update, s_mark, s_quit) = if fr {
+        (
+            "Afficher Z-RSS",
+            "Actualiser tous les flux",
+            "Tout marquer comme lu",
+            "Quitter",
+        )
+    } else {
+        (
+            "Show Z-RSS",
+            "Update all feeds",
+            "Mark all read",
+            "Quit",
+        )
+    };
+    let show = MenuItem::with_id(app, "show", s_show, true, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", s_update, true, None::<&str>)?;
+    let mark_read = MenuItem::with_id(app, "markread", s_mark, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", s_quit, true, None::<&str>)?;
+    Menu::with_items(app, &[&show, &update, &mark_read, &quit])
+}
+
+/// Rebuild and swap the tray context menu after a language change.
+pub fn refresh_tray_menu(app: &tauri::AppHandle, fr: bool) {
+    if let Some(tray) = app.tray_by_id("main") {
+        if let Ok(menu) = build_tray_menu(app, fr) {
+            let _ = tray.set_menu(Some(menu));
+        }
+    }
 }
 
 /// Tray icon with a small menu. Left-clicking it toggles the window, which is
 /// what every tray app on Windows does.
-fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Afficher Z-RSS", true, None::<&str>)?;
-    let update = MenuItem::with_id(app, "update", "Actualiser tous les flux", true, None::<&str>)?;
-    let mark_read = MenuItem::with_id(app, "markread", "Tout marquer comme lu", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &update, &mark_read, &quit])?;
+fn setup_tray(app: &tauri::AppHandle, fr: bool) -> tauri::Result<()> {
+    let menu = build_tray_menu(app, fr)?;
 
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().unwrap())

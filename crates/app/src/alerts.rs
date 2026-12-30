@@ -20,16 +20,16 @@ fn is_audio(path: &std::path::Path) -> bool {
 }
 
 /// Sounds and notifications for one finished update.
-pub fn announce(app: &AppHandle, summary: &zrss_fetch::UpdateSummary) {
+pub fn announce(app: &AppHandle, summary: &zrss_fetch::UpdateSummary, fr: bool) {
     for path in &summary.sounds {
         play(app, path);
     }
-    notify(app, &summary.notices);
+    notify(app, &summary.notices, fr);
 }
 
 /// One notification per update, however many articles matched: a burst of
 /// twenty toasts after a long sleep would be worse than none.
-fn notify(app: &AppHandle, notices: &[(String, String)]) {
+fn notify(app: &AppHandle, notices: &[(String, String)], fr: bool) {
     use tauri_plugin_notification::NotificationExt;
     let (title, body) = match notices {
         [] => return,
@@ -38,12 +38,18 @@ fn notify(app: &AppHandle, notices: &[(String, String)]) {
             let mut body: Vec<String> =
                 many.iter().take(4).map(|(_, a)| format!("• {a}")).collect();
             if many.len() > 4 {
-                body.push(format!("et {} de plus", many.len() - 4));
+                if fr {
+                    body.push(format!("et {} de plus", many.len() - 4));
+                } else {
+                    body.push(format!("and {} more", many.len() - 4));
+                }
             }
-            (
-                format!("{} nouveaux articles correspondent à vos filtres", many.len()),
-                body.join("\n"),
-            )
+            let heading = if fr {
+                format!("{} nouveaux articles correspondent à vos filtres", many.len())
+            } else {
+                format!("{} new articles matched your filters", many.len())
+            };
+            (heading, body.join("\n"))
         }
     };
     if let Err(e) = app.notification().builder().title(title).body(body).show() {
@@ -97,14 +103,14 @@ pub async fn read_sound(path: String) -> Res<tauri::ipc::Response> {
     let p = std::path::PathBuf::from(path.trim());
     if !is_audio(&p) {
         return Err(CommandError::Invalid(
-            "ce fichier n'est pas un fichier audio".into(),
+            "this file is not an audio file".into(),
         ));
     }
     let meta = std::fs::metadata(&p)
         .map_err(|e| CommandError::Invalid(format!("{}: {e}", p.display())))?;
     if meta.len() > MAX_SOUND_BYTES {
         return Err(CommandError::Invalid(
-            "ce fichier audio dépasse 10 Mo".into(),
+            "this audio file exceeds 10 MB".into(),
         ));
     }
     let bytes =
@@ -118,12 +124,12 @@ pub async fn test_sound(app: AppHandle, path: String) -> Res<()> {
     let p = std::path::Path::new(path.trim());
     if !is_audio(p) {
         return Err(CommandError::Invalid(
-            "choisissez un fichier audio (.wav, .mp3, .ogg …)".into(),
+            "choose an audio file (.wav, .mp3, .ogg ...)".into(),
         ));
     }
     if !p.exists() {
         return Err(CommandError::Invalid(format!(
-            "{} n'existe pas",
+            "{} does not exist",
             p.display()
         )));
     }

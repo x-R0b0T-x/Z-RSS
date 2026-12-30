@@ -50,11 +50,11 @@ pub fn import_any(
             Ok((SourceKind::Opml, r))
         }
         SourceKind::Unknown if quiterss::looks_like_snaprss(path) => Err(DbError::Import(format!(
-            "{} est une base de données Z-RSS/SnapRSS, pas un fichier à importer",
+            "{} is a Z-RSS/SnapRSS database, not an import file",
             path.display()
         ))),
         SourceKind::Unknown => Err(DbError::Import(format!(
-            "{} n'est ni une base de données QuiteRSS ni un fichier OPML",
+            "{} is neither a QuiteRSS database nor an OPML file",
             path.display()
         ))),
     }
