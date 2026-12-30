@@ -9,7 +9,7 @@
   "app": {
     "windows": [
       {
-        "title": "Z-RSS",
+        "title": "Z-RSS V1.1",
         "visible": false,
         "minWidth": 900,
         "minHeight": 560,

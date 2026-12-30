@@ -6,7 +6,7 @@
 <!-- Image hosts with hotlink protection answer 403 to a Referer they do not
      know, and the webview's is tauri.localhost. With no Referer they serve. -->
 <meta name="referrer" content="no-referrer">
-<title>Z-RSS</title>
+<title>Z-RSS V1.1</title>
 <style>
   /* Design tokens. The eight ported themes each override this block. */
   :root {
@@ -456,6 +456,8 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .empty.nofeeds { padding: 28px 12px; font-size: calc(12.5px * var(--fs)); }
   .note.about { line-height: 1.65; max-width: 34em; margin: 0 auto; text-align: center; }
+  .note.about a { color: var(--accent); text-decoration: none; }
+  .note.about a:hover { text-decoration: underline; }
   .grow1 { flex: 1; }
   .flabel { flex: 0 0 96px; }
   .pad { padding: 8px 0 14px; }

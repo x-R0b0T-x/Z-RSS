@@ -376,7 +376,7 @@ const I18N = {
     reservedKey: (k) => `${k} is reserved for standard keyboard navigation`,
     movedKeyFrom: (k, act) => `${k} moved from "${act}"`,
     aboutVersion: (v) => `Version ${v}`,
-    aboutLicense: "Apache-2.0 license. Fork of SnapRSS.",
+    aboutLicensePrefix: "Apache-2.0 license. Fork of ",
     settingsSaved: "Settings saved",
     autostartRefused: "The system refused to change the startup entry",
     confirmSaveAndClean: "Save the new rules and clean up with them?",
@@ -871,7 +871,7 @@ const I18N = {
     reservedKey: (k) => `${k} est réservé au fonctionnement habituel du clavier`,
     movedKeyFrom: (k, act) => `${k} déplacé depuis « ${act} »`,
     aboutVersion: (v) => `Version ${v}`,
-    aboutLicense: "Licence Apache-2.0. Fork de SnapRSS.",
+    aboutLicensePrefix: "Licence Apache-2.0. Fork de ",
     settingsSaved: "Paramètres enregistrés",
     autostartRefused: "Le système a refusé de modifier l'entrée de démarrage",
     confirmSaveAndClean: "Enregistrer les nouvelles règles et nettoyer avec ?",
@@ -3735,7 +3735,8 @@ async function settingsPage(k, v) {
       <div class="appname">Z-RSS</div>
       <div class="note mt5" data-version>${esc(t("aboutVersion", displayVersion()))}</div>
     </div>
-    <div class="note about">${esc(t("aboutLicense"))}</div>`;
+    <div class="note about">${esc(t("aboutLicensePrefix"))}<a href="https://github.com/masterrite/SnapRSS" title="https://github.com/masterrite/SnapRSS">SnapRSS</a>.</div>
+    <div class="note about mt5"><a href="https://github.com/masterrite/SnapRSS">https://github.com/masterrite/SnapRSS</a></div>`;
 }
 
 /// Wire the controls on whichever page is showing. Called on every render
@@ -3744,6 +3745,10 @@ function wireSheet(host, pending, render) {
   wireToolbarPage(host, render);
   wireLabelPage(host, render);
   wireFilterPage(host, render);
+
+  host.querySelectorAll("a[href]").forEach((link) => {
+    link.onclick = (e) => { e.preventDefault(); openUrl(link.href); };
+  });
 
   host.querySelectorAll("[data-sw]").forEach((el) => {
     const toggle = () => {
