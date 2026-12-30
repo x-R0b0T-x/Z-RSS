@@ -4,6 +4,8 @@
 
 <h1 align="center">Z-RSS v1.1</h1>
 
+<img width="1317" height="691" alt="01-main" src="https://github.com/user-attachments/assets/afdd9e5a-de29-4e35-a0fe-adda35e18793" />
+
 <p align="center">
   A lightweight, <strong>portable</strong> RSS & Atom reader for <strong>Windows and Linux</strong>.<br/>
   English by default with built-in <strong>French</strong> language support (Settings → General).<br/>
