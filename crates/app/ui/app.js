@@ -12,10 +12,8 @@ if (!window.__TAURI__) {
 
 const { invoke } = window.__TAURI__.core;
 const { listen }  = window.__TAURI__.event;
-const openUrlNative = window.__TAURI__.opener.openUrl;
-const openUrl = (url) => invoke("open_url_background", { url }).catch(() => openUrlNative(url));
+const openUrl = (url) => invoke("open_url_background", { url });
 const dialog      = window.__TAURI__.dialog;
-const clipboard   = window.__TAURI__.clipboardManager;
 const { getCurrentWindow } = window.__TAURI__.window;
 
 // ------------------------------------------------------------------ i18n
@@ -2898,10 +2896,27 @@ addEventListener("blur", () => closeCtx());
 async function copyText(text, what = t("copied")) {
   if (!text) return;
   try {
-    await clipboard.writeText(text);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      throw new Error("no clipboard api");
+    }
     toast(what);
-  } catch (e) {
-    toast(t("copyFailed", e));
+  } catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;left:-9999px;top:0";
+      document.body.append(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      if (!ok) throw new Error("copy failed");
+      toast(what);
+    } catch (e) {
+      toast(t("copyFailed", e));
+    }
   }
 }
 

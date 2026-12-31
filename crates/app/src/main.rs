@@ -32,13 +32,6 @@ const CLEANUP_EVERY_TICKS: u64 = 60;
 const STARTUP_POLL_DELAY_SECONDS: u64 = 4;
 
 fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "zrss=info,warn".into()),
-        )
-        .init();
-
     tauri::Builder::default()
         // First, so a second launch hands over before anything else starts:
         // started again from the Start menu while it sat in the tray, it ran
@@ -47,10 +40,8 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             reveal(app)
         }))
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_clipboard_manager::init())
         // The startup entry passes no arguments: whether the window starts
         // minimised is the "Start minimised" setting and nothing else.
         .plugin(tauri_plugin_autostart::init(

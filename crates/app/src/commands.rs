@@ -280,10 +280,15 @@ pub async fn open_url_background(app: tauri::AppHandle, url: String) -> Res<()> 
 
     #[cfg(not(windows))]
     {
+        use std::process::{Command, Stdio};
         use tauri::Manager;
-        use tauri_plugin_opener::OpenerExt;
-        app.opener()
-            .open_url(&href, None::<&str>)
+        let cmd = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+        Command::new(cmd)
+            .arg(&href)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
             .map_err(|e| CommandError::Invalid(format!("could not open link: {e}")))?;
         let app_clone = app.clone();
         tauri::async_runtime::spawn(async move {
