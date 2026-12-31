@@ -375,7 +375,11 @@ pub fn read_minutes(text: &str) -> u32 {
 /// 1. Drupal marks fields whose *label* is hidden with `field-label-hidden`.
 ///    Readability matches the substring `"hidden"` in its negative class list
 ///    and discards the entire field, including album covers and hero images.
-/// 2. When a page already has a substantial `<article>`, sibling Drupal Views
+/// 2. When a short article falls below Readability's character threshold,
+///    Readability retries with `StripUnlikelys` disabled and pulls in page
+///    navigation, headers, footers, sidebars, and comment blocks. Stripping
+///    `<nav>` and page-level chrome outside `<article>` prevents that.
+/// 3. When a page already has a substantial `<article>`, sibling Drupal Views
 ///    blocks (such as "more albums from this artist") sit next to `<article>`'s
 ///    wrapper section and get merged in, leaving unrelated thumbnail images at
 ///    the bottom of the extracted article.
@@ -408,19 +412,44 @@ fn prepare_for_readability(html: &str) -> String {
         }
     }
 
+    // Always strip navigation menus unless they mistakenly wrap the main body.
+    for el in doc.select("nav, [role=\"navigation\"]").iter() {
+        if !el.select("article, main").exists() {
+            el.remove();
+        }
+    }
+
     let has_main_article = doc
         .select("article")
         .iter()
         .any(|a| a.text().trim().len() >= 100);
     if has_main_article {
-        let related_sel = "section.block-views, div.block-views, section[id^=\"block-views-\"], \
-                           [class*=\"view-more-from\"], [id*=\"more-from\"]";
-        for el in doc.select(related_sel).iter() {
-            if el.select("article").exists() {
-                continue;
+        let is_outside_article = |el: &dom_query::Selection<'_>| {
+            !el.select("article").exists()
+                && !el
+                    .ancestors(None)
+                    .nodes()
+                    .iter()
+                    .any(|n| n.has_name("article"))
+        };
+        let chrome_sel = "header, footer, aside, [role=\"banner\"], [role=\"contentinfo\"], \
+                          [role=\"complementary\"], section.block-views, div.block-views, \
+                          section[id^=\"block-views-\"], [class*=\"view-more-from\"], \
+                          [id*=\"more-from\"]";
+        for el in doc.select(chrome_sel).iter() {
+            if is_outside_article(&el) {
+                el.remove();
             }
-            let inside_article = el.ancestors(None).nodes().iter().any(|n| n.has_name("article"));
-            if !inside_article {
+        }
+        // Catch sidebars and comment blocks outside `<article>` regardless of ID casing.
+        for el in doc.select("[id]").iter() {
+            let Some(id) = el.attr("id") else {
+                continue;
+            };
+            let low = id.to_ascii_lowercase();
+            let is_chrome_id =
+                low.contains("sidebar") || low.contains("comments") || low == "c0mments";
+            if is_chrome_id && is_outside_article(&el) {
                 el.remove();
             }
         }

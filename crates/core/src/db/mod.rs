@@ -147,6 +147,29 @@ impl Db {
                 [],
             )?;
         }
+        // Z-RSS v1.1 nav fix: short articles could pull in site navigation,
+        // page headers, and sidebars when Readability retried without
+        // StripUnlikelys. Clear cached article HTML once so affected articles
+        // re-extract cleanly.
+        let extract_v11_nav_done = conn
+            .query_row(
+                "SELECT 1 FROM settings WHERE key = 'repair.article_extract_v11_nav'",
+                [],
+                |_| Ok(()),
+            )
+            .is_ok();
+        if !extract_v11_nav_done {
+            conn.execute(
+                "UPDATE news SET article_html = NULL, article_fetched = NULL
+                 WHERE article_html IS NOT NULL",
+                [],
+            )?;
+            conn.execute(
+                "INSERT INTO settings(key, value) VALUES('repair.article_extract_v11_nav', '1')
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [],
+            )?;
+        }
 
         let found: i64 = conn
             .query_row(

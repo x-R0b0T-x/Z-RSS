@@ -532,7 +532,7 @@ fn the_feeds_own_text_wins_when_it_has_the_words_and_more_pictures() {
 
 #[test]
 fn drupal_cover_image_stays_at_top_and_related_views_block_is_dropped() {
-    let page = r#"<!doctype html>
+    let page = r##"<!doctype html>
 <html><head>
   <title>VA - Drumcode Presents: 2026 | Flact</title>
   <meta name="twitter:image" content="https://flact.net/sites/default/files/drumcode-cover.jpg" />
@@ -590,7 +590,7 @@ fn drupal_cover_image_stays_at_top_and_related_views_block_is_dropped() {
       </div>
     </section>
   </div>
-</body></html>"#;
+</body></html>"##;
 
     let a = extract(
         page,
@@ -663,4 +663,78 @@ fn meta_lead_image_rescues_article_when_body_has_no_images() {
         "og:image should not be prepended when body already has an image: {}",
         b.html
     );
+}
+
+#[test]
+fn short_article_does_not_pull_in_site_nav_or_page_header() {
+    let page = r##"<!doctype html>
+<html><head><title>Monkayo Agony Kit</title></head>
+<body>
+  <nav id="menu">
+    <a href="/"><img src="https://site.test/templates/Default/img/logo.jpg" alt="Site Logo"></a>
+    <ul>
+      <li><a href="#top">sign up / login</a></li>
+      <li><a href="/rules.html">rules / faq</a></li>
+      <li><a href="/forum/">forum</a></li>
+      <li><a href="/software/">software</a></li>
+      <li><a href="/win/">win</a></li>
+      <li><a href="/mac/">mac</a></li>
+      <li><a href="/mobile/">mobile</a></li>
+      <li><a href="/android/">android</a></li>
+      <li><a href="/ios/">ios</a></li>
+      <li><a href="/lounge/">lounge</a></li>
+      <li><a href="/news/">site news</a></li>
+      <li><a href="/dmca/">dmca / privacy</a></li>
+      <li><a href="/contacts/">contacts</a></li>
+      <li><a href="/requests/">requests</a></li>
+      <li><a href="/outdated/">outdated</a></li>
+    </ul>
+    <nav id="BlocksNav"><a href="#top">Top</a><a href="#comments">Comments</a></nav>
+  </nav>
+  <main>
+    <header class="page">
+      <p>please read the rules, it will answer all your questions!</p>
+      <form action="/search"><input type="search" name="q"></form>
+    </header>
+    <article data-pid="307093">
+      <header class="PostHeader"><time>30.12.2026 @ 13:13</time></header>
+      <h1>Monkayo Agony Kit WAV FST-FANTASTiC</h1>
+      <section class="descr">
+        <div id="fstory">
+          <a href="https://site.test/cover.webp"><img src="/img/1x1.gif" data-src="https://site.test/cover.webp" alt="cover"></a>
+          <p>FANTASTiC | 30 December 2026 | 169 MB</p>
+          <p>CONTAINS: Custom made sounds made since october 2025.</p>
+          <p>808s - 120, CLAP - 50, FX - 4, HH - 20, KICK - 15, OH - 25, PERC - 160, SNARE - 55.</p>
+        </div>
+      </section>
+    </article>
+    <div id="inSidebar"><p>Top Comments and sidebar notices live here.</p></div>
+  </main>
+</body></html>"##;
+
+    let a = extract(page, "https://site.test/samples/307093.html").unwrap();
+    assert!(
+        a.html.contains("https://site.test/cover.webp"),
+        "real cover image missing: {}",
+        a.html
+    );
+    assert!(
+        a.html.contains("FANTASTiC | 30 December 2026 | 169 MB"),
+        "body missing: {}",
+        a.html
+    );
+    for bad in [
+        "logo.jpg",
+        "sign up / login",
+        "rules / faq",
+        "please read the rules",
+        "sidebar",
+        "Top Comments",
+    ] {
+        assert!(
+            !a.html.contains(bad),
+            "site chrome {bad:?} leaked into article: {}",
+            a.html
+        );
+    }
 }
