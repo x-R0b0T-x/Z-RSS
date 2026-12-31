@@ -20,9 +20,10 @@ A huge thank you to **[@masterrite](https://github.com/masterrite)** for creatin
 
 - **Nord Slate visual redesign** :
   - New **Nord Slate** dark theme (`#151922` → `#202634` layered slate surfaces with crisp `#38BDF8` cyan accents), styled scrollbars, active unread pill badges, and cyan selection indicator bar.
+  - **Nord Glacier Cyan low-poly logo** : recolored geometric RSS emblem across all app icons (`16px`–`512px`), `icon.ico`, window title bar, taskbar, system tray, and About dialog.
   - **Modern Sans typography** (`Segoe UI` / `Inter` / `system-ui`) for both article headlines and body text.
   - **Airy compact density** (`28px` article rows, `26px` feed rows, balanced toolbars) keeping the **classic per-panel toolbars** so **Open in browser (`B`)** and **Add folder** remain always visible.
-  - **Custom two-tone Nord Slate folder icons** in the feed tree (distinct closed and open states) and refreshed **Add folder** toolbar icon.
+  - **Custom Slate & Cyan Tab folder icons** (`16×16px`) in the feed tree (distinct closed and open states) and matching **Add folder** toolbar icon.
 - **Improved short-article extraction** :
   - Strips `<nav>` menus, page-level `<header>`/`<footer>`/`<aside>`, sidebars, and comment sections outside `<article>` before Readability runs, fixing sites like `audioz.download` where short articles previously pulled in the site logo and navigation menu above the cover image.
   - Automatic one-time cache refresh (`repair.article_extract_v11_nav`) so affected cached articles re-extract cleanly.
