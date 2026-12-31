@@ -6,7 +6,7 @@
 <!-- Image hosts with hotlink protection answer 403 to a Referer they do not
      know, and the webview's is tauri.localhost. With no Referer they serve. -->
 <meta name="referrer" content="no-referrer">
-<title>Z-RSS V1.1</title>
+<title>Z-RSS V1.2</title>
 <style>
   /* Design tokens. The eight ported themes each override this block. */
   :root {
@@ -42,19 +42,25 @@
     --title-size:  13.5px;
     --meta-size:   11.5px;
     --ui:    "Segoe UI", -apple-system, "Inter", system-ui, sans-serif;
-    --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --serif: "Segoe UI", -apple-system, "Inter", system-ui, sans-serif;
     --mono:  "Cascadia Mono", "SF Mono", Consolas, monospace;
   }
-  :root[data-density="compact"] { --row: 22px; --title-size: 12px; --meta-size: 11px; }
+  :root[data-density="compact"] { --row: 28px; --title-size: 12.5px; --meta-size: 11px; }
 
   :root[data-theme="dark"] {
-    --chrome:#16191D; --chrome-line:#262B31; --bar:#1B1E22; --line:#262B31;
-    --sidebar:#131619; --list:#181B1E; --page:#1A1D21; --sel:#262C33;
-    --sel-soft:rgba(226,112,58,0.15);
-    --ink:#F5F2ED; --ink-2:#D5DADF; --ink-3:#A9B0B7; --ink-4:#8D959D; --faint:#4A5158;
-    --accent:#E2703A; --on-accent:#17120E; --accent-text: #E68558; --star:#D9A93F; --bad:#E0685F;
-    --unread:#5B9BE0;
+    --chrome:#151922; --chrome-line:#2B3446; --bar:#1A202B; --line:#2B3446; --line-strong:#374258;
+    --sidebar:#161B24; --list:#1B212D; --page:#202634; --sel:#293244;
+    --sel-soft:rgba(56,189,248,0.16);
+    --ink:#EDF2F7; --ink-2:#CBD5E1; --ink-3:#94A3B8; --ink-4:#708096; --faint:#4A5568;
+    --accent:#38BDF8; --on-accent:#071923; --accent-text:#7DD3FC; --star:#EAB308; --bad:#F87171;
+    --unread:#38BDF8;
   }
+
+  /* Refined Nord Slate scrollbars */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: var(--sidebar); }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--line-strong); }
 
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -73,8 +79,8 @@
   }
   #toolbar { height: 48px; gap: 5px; padding: 0 12px; }
   .panel-bar { height: 36px; }
-  :root[data-density="compact"] #toolbar { height: 34px; }
-  :root[data-density="compact"] .panel-bar { height: 26px; }
+  :root[data-density="compact"] #toolbar { height: 40px; }
+  :root[data-density="compact"] .panel-bar { height: 30px; }
 
   .ibtn {
     width: 30px; height: 30px; border-radius: 7px; display: flex;
@@ -159,12 +165,16 @@
   .node:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   /* Chromium needs this to drag a non-anchor element that contains text. */
   .node[draggable="true"] { -webkit-user-drag: element; }
-  :root[data-density="compact"] .node { height: 20px; font-size: calc(11.5px * var(--fs)); }
+  :root[data-density="compact"] .node { height: 26px; font-size: calc(12px * var(--fs)); border-radius: 7px; }
   .node:hover { background: var(--sel); }
   .node[aria-current="true"] { background: var(--sel-soft); font-weight: 600; color: var(--ink); }
   .node .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .node .count { font-size: calc(11px * var(--fs)); color: var(--ink-4); font-variant-numeric: tabular-nums; }
-  .node[aria-current="true"] .count { color: var(--accent-text); font-weight: 600; }
+  .node[aria-current="true"] .count {
+    background: rgba(56, 189, 248, 0.14); color: var(--accent-text);
+    padding: 1px 6px; border-radius: 999px; font-weight: 600;
+  }
+  .folder-ico { width: 15px; height: 15px; flex-shrink: 0; display: block; }
   .favicon {
     width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; color: #fff;
     font-size: 9px; font-weight: 600; display: flex; align-items: center; justify-content: center;
@@ -195,7 +205,7 @@
     background: var(--sidebar); border-bottom: 1px solid var(--line); flex-shrink: 0;
     font-size: calc(10px * var(--fs)); font-weight: 600; letter-spacing: .9px; color: var(--ink-4);
   }
-  :root[data-density="compact"] #listhead { height: 22px; }
+  :root[data-density="compact"] #listhead { height: 26px; }
   #listhead .colsort { font: inherit; letter-spacing: inherit; color: inherit; text-align: left;
                        padding: 1px 4px; line-height: 1.2; border-radius: 4px; }
   #listhead .colsort:hover { color: var(--ink-2); background: var(--sel-soft); }
@@ -220,13 +230,14 @@
   #list:focus { outline: none; }
   .group { padding: 9px 14px 5px; font-size: calc(10px * var(--fs)); font-weight: 600; letter-spacing: 1px; color: var(--ink-4); }
   :root[data-density="compact"] .group {
-    padding: 0 14px; height: 19px; display: flex; align-items: center;
-    background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: calc(9.5px * var(--fs));
+    padding: 0 14px; height: 22px; display: flex; align-items: center;
+    background: var(--sidebar); border-bottom: 1px solid var(--line); font-size: calc(10px * var(--fs));
+    letter-spacing: .09em;
   }
 
   .item { display: flex; gap: 10px; padding: 9px 14px; cursor: default; }
   .item:hover { background: var(--sel); }
-  .item[aria-selected="true"] { background: var(--sel); }
+  .item[aria-selected="true"] { background: var(--sel); box-shadow: inset 2px 0 0 var(--accent); }
   .item .t { font-size: calc(var(--title-size) * var(--fs)); font-weight: 700; color: var(--ink); line-height: 1.35; margin-bottom: 4px; }
   .item.read .t { font-weight: 400; color: var(--ink-4); }
   .item .m { display: flex; align-items: center; gap: 7px; font-size: calc(var(--meta-size) * var(--fs)); color: var(--ink-3); }
@@ -278,13 +289,13 @@
   .chip { white-space: nowrap; padding: 1px 6px; border-radius: 4px; font-size: calc(10px * var(--fs)); font-weight: 600; background: var(--sel); color: var(--ink-3); }
 
   #readbar { height: 44px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 4px; padding: 0 14px; flex-shrink: 0; }
-  :root[data-density="compact"] #readbar { height: 30px; }
+  :root[data-density="compact"] #readbar { height: 34px; }
   #openext {
-    display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 12px;
-    border-radius: 7px; border: 1px solid var(--line); background: var(--bar);
-    color: var(--ink); font-size: calc(12.5px * var(--fs)); font-weight: 500;
+    display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px 0 11px;
+    border-radius: 7px; border: 1px solid var(--line-strong); background: var(--page);
+    color: var(--ink); font-size: calc(12px * var(--fs)); font-weight: 500;
   }
-  #openext:hover { background: var(--sel); }
+  #openext:hover { background: var(--sel); border-color: var(--accent); }
 
   #article { flex: 1; overflow-y: auto; padding: 36px 40px 72px; }
   /* One centred measure for the whole article, headline included, so the
@@ -294,31 +305,34 @@
   #article .kicker .src { font-weight: 600; letter-spacing: 1.2px; color: var(--accent-text); text-transform: uppercase; }
   #article .kicker .when { color: var(--ink-4); font-size: 11.5px; }
   #article h1.headline {
-    margin: 0 0 12px; font-family: var(--serif); font-size: 33px; font-weight: 600;
-    line-height: 1.2; letter-spacing: -.2px; color: var(--ink);
+    margin: 0 0 12px; font-family: var(--ui); font-size: 29px; font-weight: 700;
+    line-height: 1.22; letter-spacing: -0.02em; color: var(--ink);
   }
-  #article .byline { font-size: 12.5px; color: var(--ink-4); margin-bottom: 26px; }
-  .prose { font-family: var(--serif); font-size: 17.5px; line-height: 1.68; color: var(--ink-2); }
+  #article .byline { font-size: 12.5px; color: var(--ink-4); margin-bottom: 24px; }
+  .prose { font-family: var(--ui); font-size: 15.5px; line-height: 1.7; color: var(--ink-2); }
   .prose p, .prose ul, .prose ol, .prose blockquote, .prose figure, .prose pre, .prose table { margin: 0 0 18px; }
-  .prose h2, .prose h3, .prose h4 { font-family: var(--ui); color: var(--ink); line-height: 1.3; margin: 30px 0 10px; }
-  .prose h2 { font-size: 21px; } .prose h3 { font-size: 17px; } .prose h4 { font-size: 15px; }
-  .prose img { max-width: 100%; height: auto; border-radius: 8px; display: block; }
+  .prose h2, .prose h3, .prose h4 { font-family: var(--ui); color: var(--ink); line-height: 1.3; margin: 28px 0 10px; }
+  .prose h2 { font-size: 20px; } .prose h3 { font-size: 17px; } .prose h4 { font-size: 15px; }
+  .prose img { max-width: 100%; height: auto; border-radius: 8px; display: block; border: 1px solid var(--line); }
   /* Pictures that follow straight on from each other, like a comic's
      panels, join up: rounded corners left a notch at every seam. */
   .prose img:has(+ img) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
   .prose img + img { border-top-left-radius: 0; border-top-right-radius: 0; }
   .prose figure { margin-inline: 0; }
   .prose figcaption { font-family: var(--ui); font-size: 12.5px; color: var(--ink-4); margin-top: 8px; }
-  .prose blockquote { padding-left: 22px; border-left: 2px solid var(--line); font-style: italic; color: var(--ink); }
+  .prose blockquote { padding-left: 18px; border-left: 3px solid var(--accent); font-style: italic; color: var(--ink); }
   .prose pre {
     font-family: var(--mono); font-size: 13px; line-height: 1.55; background: var(--sidebar);
     border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto;
   }
   .prose code { font-family: var(--mono); font-size: .88em; }
   .prose :not(pre) > code { background: var(--sidebar); border-radius: 4px; padding: 1px 5px; }
-  .prose table { border-collapse: collapse; font-family: var(--ui); font-size: 14px; width: 100%; }
+  .prose mark { background: rgba(56, 189, 248, 0.18); color: var(--accent-text); padding: 1px 6px; border-radius: 5px; }
+  .prose table { border-collapse: collapse; font-family: var(--ui); font-size: 13.5px; width: 100%; }
+  .prose th { background: var(--sidebar); color: var(--ink-3); font-weight: 600; }
   .prose th, .prose td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; }
-  .prose a { color: var(--accent); }
+  .prose a { color: var(--accent); text-decoration: none; }
+  .prose a:hover { text-decoration: underline; }
 
   #status {
     height: 26px; flex-shrink: 0; display: flex; align-items: center; gap: 14px;
@@ -602,7 +616,7 @@
   <div id="feeds">
     <div class="bar panel-bar" id="feedsbar">
       <button class="ibtn" id="btn-addfeed2" data-cmd="addfeed" data-tipkey="cmdAddFeed" title="Add feed"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3.4v9.2M3.4 8h9.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="tlabel" data-i18n="cmdAddFeed">Add feed</span></button>
-      <button class="ibtn" id="btn-addfolder" data-cmd="addfolder" data-tipkey="cmdAddFolder" title="Add folder"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.2 4.6h3.9l1.15 1.6h6.55v6.3a1 1 0 0 1-1 1H3.2a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 8.4v3M6.5 9.9h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span class="tlabel" data-i18n="cmdAddFolder">Add folder</span></button>
+      <button class="ibtn" id="btn-addfolder" data-cmd="addfolder" data-tipkey="cmdAddFolder" title="Add folder"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2.2 5.4a1.6 1.6 0 0 1 1.6-1.6h3.1l1.45 1.7h5.85a1.6 1.6 0 0 1 1.6 1.6v6.1a1.6 1.6 0 0 1-1.6 1.6H3.8a1.6 1.6 0 0 1-1.6-1.6z" fill="rgba(56, 189, 248, 0.16)" stroke="#7DD3FC" stroke-width="1.35" stroke-linejoin="round"/><path d="M9 8.2v3.6M7.2 10h3.6" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round"/></svg><span class="tlabel" data-i18n="cmdAddFolder">Add folder</span></button>
       <button class="ibtn" id="btn-refreshone" data-cmd="refreshone" data-tipkey="cmdRefreshOne" title="Update this feed"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13.4 2.2v3h-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tlabel" data-i18n="shortUpdate">Update</span></button>
       <button class="ibtn" id="btn-feedprops" data-cmd="feedprops" data-tipkey="cmdFeedProps" title="Feed properties"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="10.5" cy="4.5" r="1.6" class="knob" stroke="currentColor" stroke-width="1.3"/><circle cx="5.5" cy="8" r="1.6" class="knob" stroke="currentColor" stroke-width="1.3"/><circle cx="9.5" cy="11.5" r="1.6" class="knob" stroke="currentColor" stroke-width="1.3"/></svg><span class="tlabel" data-i18n="shortProps">Properties</span></button>
       <button class="ibtn" id="btn-removefeed" data-cmd="removefeed" data-tipkey="cmdDelete" title="Delete"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.6 4.4h10.8M4 4.4l.7 8.1a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.1M6 4.4V3a.9.9 0 0 1 .9-.9h2.2a.9.9 0 0 1 .9.9v1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tlabel" data-i18n="cmdDelete">Delete</span></button>

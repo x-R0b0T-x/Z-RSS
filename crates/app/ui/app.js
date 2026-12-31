@@ -1069,8 +1069,8 @@ const $ = (s) => document.querySelector(s);
 
 /// Filled in from the app itself at start-up, so the About page cannot drift
 /// from tauri.conf.json.
-let APP_VERSION = "1.1.0";
-const displayVersion = () => (APP_VERSION || "1.1.0").replace(/^(\d+\.\d+)\.0$/, "$1");
+let APP_VERSION = "1.2.0";
+const displayVersion = () => (APP_VERSION || "1.2.0").replace(/^(\d+\.\d+)\.0$/, "$1");
 window.__TAURI__.app?.getVersion?.()
   .then((v) => { if (v) APP_VERSION = v; })
   .catch(() => {});
@@ -1424,6 +1424,8 @@ const ICON_INBOX = '<path d="M2 9.5h3l1 1.8h4l1-1.8h3M2.6 9.2l1.8-5.1a1 1 0 0 1 
 const ICON_DOT = '<circle cx="8" cy="8" r="3.4" fill="currentColor"/>';
 const ICON_STAR = `<path d="${STAR_SHAPE}" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>`;
 const ICON_TRASH = '<path d="M2.6 4.4h10.8M4 4.4l.7 8.1a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.1M6 4.4V3a.9.9 0 0 1 .9-.9h2.2a.9.9 0 0 1 .9.9v1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>';
+const FOLDER_CLOSED_ICON = '<svg class="folder-ico" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 5.3A1.5 1.5 0 0 1 3.5 3.8h3.1l1.45 1.6h6.45A1.5 1.5 0 0 1 16 6.9v6.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 2 13.1z" fill="rgba(56, 189, 248, 0.16)" stroke="#7DD3FC" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+const FOLDER_OPEN_ICON = '<svg class="folder-ico" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M2 5.3A1.5 1.5 0 0 1 3.5 3.8h3.1l1.4 1.5h5.7A1.4 1.4 0 0 1 15.1 6.7V7.9H3.7L2 12.6z" fill="rgba(56, 189, 248, 0.10)" stroke="#7DD3FC" stroke-width="1.25" stroke-linejoin="round"/><path d="M2.2 13.4l1.55-5.1a1.1 1.1 0 0 1 1.05-.78h10.3a1 1 0 0 1 .96 1.29l-1.36 4.42a1.3 1.3 0 0 1-1.24.92H3.16a1 1 0 0 1-.96-0.75z" fill="rgba(56, 189, 248, 0.22)" stroke="#38BDF8" stroke-width="1.3" stroke-linejoin="round"/></svg>';
 
 /// A feed's site icon, or a coloured letter when it has none.
 function feedIcon(feedId, title, cls) {
@@ -1543,7 +1545,7 @@ function row(opts) {
       ? `<span class="twisty toggle" data-toggle="${node.id}" role="button"
               aria-label="${node.expanded === false ? esc(t("expand")) : esc(t("collapse"))}" aria-expanded="${node.expanded !== false}">
            <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 6.5L8 10.5l4-4" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>${node.expanded === false ? FOLDER_CLOSED_ICON : FOLDER_OPEN_ICON}`
       : feedIcon(node.id, label, "");
   } else if (opts.swatch) {
     icon = `<span class="twisty dotwrap"><span class="swatch-dot" data-bg="${esc(opts.swatch)}"></span></span>`;

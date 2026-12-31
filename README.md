@@ -2,7 +2,7 @@
   <img src="crates/app/icons/128x128.png" width="96" height="96" alt="Z-RSS Logo" />
 </p>
 
-<h1 align="center">Z-RSS v1.1</h1>
+<h1 align="center">Z-RSS v1.2</h1>
 
 <img width="1317" height="691" alt="01-main" src="https://github.com/user-attachments/assets/afdd9e5a-de29-4e35-a0fe-adda35e18793" />
 
@@ -15,6 +15,17 @@
 ## Thanks
 
 A huge thank you to **[@masterrite](https://github.com/masterrite)** for creating **[SnapRSS](https://github.com/masterrite/SnapRSS)**, for the great idea of rebuilding the QuiteRSS spirit in Rust/Tauri, and for allowing this fork.
+
+## What's new in v1.2
+
+- **Nord Slate visual redesign** :
+  - New **Nord Slate** dark theme (`#151922` → `#202634` layered slate surfaces with crisp `#38BDF8` cyan accents), styled scrollbars, active unread pill badges, and cyan selection indicator bar.
+  - **Modern Sans typography** (`Segoe UI` / `Inter` / `system-ui`) for both article headlines and body text.
+  - **Airy compact density** (`28px` article rows, `26px` feed rows, balanced toolbars) keeping the **classic per-panel toolbars** so **Open in browser (`B`)** and **Add folder** remain always visible.
+  - **Custom two-tone Nord Slate folder icons** in the feed tree (distinct closed and open states) and refreshed **Add folder** toolbar icon.
+- **Improved short-article extraction** :
+  - Strips `<nav>` menus, page-level `<header>`/`<footer>`/`<aside>`, sidebars, and comment sections outside `<article>` before Readability runs, fixing sites like `audioz.download` where short articles previously pulled in the site logo and navigation menu above the cover image.
+  - Automatic one-time cache refresh (`repair.article_extract_v11_nav`) so affected cached articles re-extract cleanly.
 
 ## What's new in v1.1
 
@@ -87,17 +98,17 @@ A huge thank you to **[@masterrite](https://github.com/masterrite)** for creatin
 3. `Z-RSS.opml` is automatically loaded/created and kept updated in that same folder.
 
 ### Linux (portable — AppImage)
-1. Download `Z-RSS-1.1-linux-x86_64.AppImage` from the [Releases](https://github.com/x-R0b0T-x/Z-RSS/releases) page.
+1. Download `Z-RSS-1.2-linux-x86_64.AppImage` from the [Releases](https://github.com/x-R0b0T-x/Z-RSS/releases) page.
 2. Make it executable and run it:
    ```bash
-   chmod +x Z-RSS-1.1-linux-x86_64.AppImage
-   ./Z-RSS-1.1-linux-x86_64.AppImage
+   chmod +x Z-RSS-1.2-linux-x86_64.AppImage
+   ./Z-RSS-1.2-linux-x86_64.AppImage
    ```
 3. `Z-RSS.opml` is automatically loaded/created and saved beside the `.AppImage`.
 
 ### Linux (Debian / Ubuntu / Linux Mint)
 ```bash
-sudo apt install ./Z-RSS-1.1-linux-x86_64.deb
+sudo apt install ./Z-RSS-1.2-linux-x86_64.deb
 ```
 *(Automatic OPML backups are stored in `~/.local/share/com.zrss.app/backups/`.)*
 
